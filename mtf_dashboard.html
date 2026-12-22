@@ -1,0 +1,2043 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MTF Net Flow Dashboard</title>
+<style>
+  :root {
+    color-scheme: light;
+    --bg: #f6f7f9;
+    --card: #ffffff;
+    --ink: #0f172a;
+    --ink-2: #475569;
+    --ink-3: #8592a6;
+    --line: #e5e8ee;
+    --grid: #eef0f4;
+    --pos: #047857;
+    --neg: #c81e1e;
+    --book: #2f6fed;
+    --warn: #b45309;
+    --seg-on: #0f172a;
+    --seg-on-ink: #ffffff;
+    --shadow: 0 1px 2px rgba(15, 23, 42, .04);
+    --nav-win: rgba(47, 111, 237, .14);
+    --nav-edge: #2f6fed;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      color-scheme: dark;
+      --bg: #0b1017; --card: #131a24; --ink: #e8edf5; --ink-2: #aab5c6; --ink-3: #738096;
+      --line: #243042; --grid: #1c2635; --pos: #2fbf8a; --neg: #f2646b; --book: #6ea0ff; --warn: #f0b429;
+      --seg-on: #e8edf5; --seg-on-ink: #0b1017; --shadow: none; --nav-win: rgba(110, 160, 255, .2); --nav-edge: #6ea0ff;
+    }
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --bg: #0b1017; --card: #131a24; --ink: #e8edf5; --ink-2: #aab5c6; --ink-3: #738096;
+    --line: #243042; --grid: #1c2635; --pos: #2fbf8a; --neg: #f2646b; --book: #6ea0ff; --warn: #f0b429;
+    --seg-on: #e8edf5; --seg-on-ink: #0b1017; --shadow: none; --nav-win: rgba(110, 160, 255, .2); --nav-edge: #6ea0ff;
+  }
+
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body { background: var(--bg); color: var(--ink); font-size: 14px; line-height: 1.45; font-variant-numeric: tabular-nums; }
+  button, select, input { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--book); outline-offset: 2px; }
+
+  .page { max-width: 1280px; margin: 0 auto; padding: 20px 16px 40px; }
+  .top { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+  .top h1 { font-size: 20px; margin: 0; font-weight: 700; letter-spacing: -.01em; }
+  .top .meta { color: var(--ink-3); font-size: 12.5px; }
+  .top .right { display: flex; align-items: center; gap: 10px; }
+
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow); }
+
+  /* summary cards */
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; margin-bottom: 14px; }
+  .stat { padding: 12px 14px; }
+  .stat .k { color: var(--ink-3); font-size: 12px; }
+  .stat .v { font-size: 22px; font-weight: 700; letter-spacing: -.02em; margin-top: 2px; }
+  .stat .s { color: var(--ink-2); font-size: 12px; margin-top: 1px; }
+  .pos { color: var(--pos); } .neg { color: var(--neg); }
+
+  /* chart card */
+  #chartCard { padding: 18px 20px 14px; }
+  #chartCard:fullscreen { overflow: auto; border-radius: 0; background: var(--card); padding: 24px; }
+  .head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+  .head h2 { margin: 0; font-size: 18px; font-weight: 700; }
+  .sub { margin-top: 10px; color: var(--ink-2); font-size: 11.5px; letter-spacing: .06em; font-weight: 600; text-transform: uppercase; }
+  .row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--card); }
+  .seg button { border: 0; background: transparent; padding: 7px 14px; font-weight: 600; color: var(--ink-2); border-right: 1px solid var(--line); }
+  .seg button:last-child { border-right: 0; }
+  .seg button[aria-pressed="true"] { background: var(--seg-on); color: var(--seg-on-ink); }
+  .seg button:disabled { opacity: .4; cursor: not-allowed; }
+  .seg.small button { padding: 5px 10px; font-size: 12.5px; }
+  .icon-btn { width: 34px; height: 34px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); display: inline-grid; place-items: center; color: var(--ink-2); }
+  .icon-btn:hover:not(:disabled) { color: var(--ink); border-color: var(--ink-3); }
+  .icon-btn:disabled { opacity: .35; cursor: not-allowed; }
+  .icon-btn svg { width: 16px; height: 16px; }
+
+  .toolbar { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; margin-top: 12px; }
+  .toolbar .grp { display: flex; align-items: center; gap: 6px; }
+  .toolbar label.lbl { color: var(--ink-3); font-size: 12px; }
+  .toolbar select { border: 1px solid var(--line); background: var(--card); border-radius: 8px; padding: 5px 8px; font-size: 12.5px; }
+  .toolbar .chk { display: inline-flex; align-items: center; gap: 6px; color: var(--ink-2); font-size: 12.5px; cursor: pointer; }
+  .spacer { flex: 1; }
+
+  #chartWrap { position: relative; margin-top: 8px; touch-action: pan-y; user-select: none; -webkit-user-select: none; outline: none; }
+  #chartWrap svg { display: block; width: 100%; }
+  #plot { cursor: grab; }
+  #plot.dragging { cursor: grabbing; }
+  .tick { fill: var(--ink-3); font-size: 11px; }
+  .cat { fill: var(--ink-2); font-size: 12px; font-weight: 600; }
+  .cat.dim { fill: var(--ink-3); font-weight: 500; }
+  .lbl-t { font-size: 11.5px; font-weight: 700; paint-order: stroke; stroke: var(--card); stroke-width: 3.5px; stroke-linejoin: round; }
+  .lbl-pos { fill: var(--pos); } .lbl-neg { fill: var(--neg); }
+  .lbl-book { fill: var(--book); font-size: 11px; }
+  .bar-pos { fill: var(--pos); } .bar-neg { fill: var(--neg); }
+  .gridline { stroke: var(--grid); stroke-width: 1; }
+  .zero { stroke: var(--ink-3); stroke-width: 1; opacity: .55; }
+  .bookline { fill: none; stroke: var(--book); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+  .bookdot { fill: var(--book); stroke: var(--card); stroke-width: 1.5; }
+  .netdot { fill: var(--ink); stroke: var(--card); stroke-width: 1.5; }
+  .hover-band { fill: var(--ink); opacity: .05; }
+  .flag { fill: var(--warn); font-size: 12px; font-weight: 700; text-anchor: middle; }
+  .hatch-pos line { stroke: var(--pos); } .hatch-neg line { stroke: var(--neg); }
+  .partial-pos { stroke: var(--pos); } .partial-neg { stroke: var(--neg); }
+
+  #tip { position: absolute; pointer-events: none; z-index: 5; min-width: 210px; max-width: 280px; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; box-shadow: 0 8px 24px rgba(15, 23, 42, .16); font-size: 12.5px; opacity: 0; transition: opacity .08s; }
+  #tip.on { opacity: 1; }
+  #tip .t { font-weight: 700; margin-bottom: 6px; display: flex; justify-content: space-between; gap: 10px; }
+  #tip .r { display: flex; justify-content: space-between; gap: 14px; padding: 1.5px 0; color: var(--ink-2); }
+  #tip .r b { color: var(--ink); font-weight: 600; }
+  #tip .note { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--line); color: var(--warn); font-size: 11.5px; }
+
+  /* navigator */
+  .nav { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+  #navWrap { flex: 1; min-width: 0; position: relative; height: 54px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); overflow: hidden; touch-action: none; }
+  #navWrap svg { display: block; width: 100%; height: 100%; }
+  .navbar-pos { fill: var(--pos); opacity: .75; } .navbar-neg { fill: var(--neg); opacity: .75; }
+  .navline { fill: none; stroke: var(--book); stroke-width: 1.2; opacity: .8; }
+  .navwin { fill: var(--nav-win); stroke: var(--nav-edge); stroke-width: 1; }
+  .navhandle { fill: var(--nav-edge); }
+  .navinfo { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-top: 6px; color: var(--ink-3); font-size: 12px; }
+  .hint { color: var(--ink-3); }
+
+  .summary { margin-top: 10px; color: var(--ink-2); font-size: 13px; }
+  .summary b { color: var(--ink); }
+  .summary a, .summary .lnk { color: var(--book); font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
+  .chip { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); background: var(--bg); border-radius: 999px; padding: 3px 10px; font-size: 12px; color: var(--ink-2); }
+  .chip button { border: 0; background: none; padding: 0; color: var(--book); font-weight: 700; }
+
+  /* table */
+  details.tbl { margin-top: 14px; padding: 12px 16px; }
+  details.tbl summary { cursor: pointer; font-weight: 600; }
+  .tblwrap { overflow: auto; max-height: 420px; margin-top: 10px; border: 1px solid var(--line); border-radius: 8px; }
+  table { border-collapse: collapse; width: 100%; font-size: 12.5px; }
+  th, td { padding: 6px 10px; text-align: right; white-space: nowrap; border-bottom: 1px solid var(--line); }
+  th:first-child, td:first-child { text-align: left; }
+  thead th { position: sticky; top: 0; background: var(--card); color: var(--ink-2); font-weight: 600; }
+
+  .foot { margin-top: 14px; color: var(--ink-3); font-size: 12px; max-width: 90ch; }
+
+  /* loader */
+  #loader { display: none; margin-bottom: 14px; padding: 18px 20px; border-color: var(--warn); }
+  #loader.on { display: block; }
+  #loader h3 { margin: 0 0 6px; font-size: 16px; }
+  #loader p { margin: 4px 0; color: var(--ink-2); max-width: 80ch; }
+  #loader code { background: var(--bg); border: 1px solid var(--line); border-radius: 4px; padding: 0 5px; }
+  #loader .actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
+  .btn { border: 1px solid var(--line); background: var(--card); padding: 8px 14px; border-radius: 8px; font-weight: 600; }
+  .btn.primary { background: var(--seg-on); color: var(--seg-on-ink); border-color: var(--seg-on); }
+  #loader.drag { background: var(--nav-win); }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+
+
+  /* ---------- tabs */
+  [hidden] { display: none !important; }
+  .tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); margin-bottom: 14px; overflow-x: auto; }
+  .tabs button { border: 0; background: none; padding: 10px 14px; font-weight: 600; color: var(--ink-2); border-bottom: 2px solid transparent; margin-bottom: -1px; white-space: nowrap; }
+  .tabs button:hover:not(:disabled) { color: var(--ink); }
+  .tabs button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--seg-on); }
+  .tabs button:disabled { opacity: .4; cursor: not-allowed; }
+  .blurb { color: var(--ink-2); max-width: 95ch; margin: 0 0 12px; }
+  .tabcard { padding: 16px 18px 12px; margin-top: 12px; }
+  .how { padding: 12px 16px; margin-top: 12px; }
+  .how summary { cursor: pointer; font-weight: 600; }
+  .how div { color: var(--ink-2); max-width: 95ch; }
+  .how p { margin: 8px 0; }
+  .qnote { color: var(--ink-2); font-size: 12.5px; margin-top: 8px; max-width: 110ch; }
+  .qnote b { color: var(--warn); }
+
+  /* time-series view (shared by the three analysis tabs) */
+  :root { --c-nse: #2f6fed; --c-bse: #7c3aed; }
+  :root[data-theme="dark"] { --c-nse: #6ea0ff; --c-bse: #b497ff; }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --c-nse: #6ea0ff; --c-bse: #b497ff; } }
+  .tsv-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .tsv-top .sub { margin-top: 0; }
+  .tsv-top .grp { display: flex; align-items: center; gap: 6px; }
+  .tsv-top .lbl { color: var(--ink-3); font-size: 12px; }
+  .tsv-panels { position: relative; margin-top: 8px; touch-action: pan-y; user-select: none; -webkit-user-select: none; outline: none; }
+  .tsv-panel svg { display: block; width: 100%; cursor: grab; }
+  .tsv-panels.dragging .tsv-panel svg { cursor: grabbing; }
+  .tsv-empty { padding: 60px 0; text-align: center; color: var(--ink-3); }
+  .tsv-ptitle { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; font-size: 12.5px; font-weight: 700; color: var(--ink-2); margin-top: 8px; }
+  .lgs { display: inline-flex; gap: 12px; font-weight: 500; color: var(--ink-3); }
+  .lg { display: inline-flex; align-items: center; gap: 5px; }
+  .lg i { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
+  .brk { stroke: var(--warn); stroke-width: 1.3; stroke-dasharray: 4 3; }
+  .brktxt { fill: var(--warn); font-size: 11px; font-weight: 600; paint-order: stroke; stroke: var(--card); stroke-width: 3px; }
+  .band-ep { fill: var(--neg); opacity: .1; }
+  .hdot { stroke: var(--card); stroke-width: 1.5; }
+  .hline { stroke: var(--ink-3); stroke-width: 1; stroke-dasharray: 3 3; }
+  .refline { stroke: var(--ink-3); stroke-width: 1; stroke-dasharray: 5 4; opacity: .8; }
+  .reftxt { fill: var(--ink-3); font-size: 11px; text-anchor: end; }
+  .fl { fill: var(--warn); }
+  .tsv-tip { position: absolute; pointer-events: none; z-index: 5; min-width: 220px; max-width: 300px; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; box-shadow: 0 8px 24px rgba(15, 23, 42, .16); font-size: 12.5px; opacity: 0; transition: opacity .08s; }
+  .tsv-tip.on { opacity: 1; }
+  .tsv-tip .t { font-weight: 700; margin-bottom: 6px; }
+  .tsv-tip .r { display: flex; justify-content: space-between; gap: 14px; padding: 1.5px 0; color: var(--ink-2); }
+  .tsv-tip .r b { color: var(--ink); font-weight: 600; }
+  .tsv-tip .note { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--line); color: var(--warn); font-size: 11.5px; }
+  .tsv-nav { flex: 1; min-width: 0; position: relative; height: 54px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); overflow: hidden; touch-action: none; }
+  .tsv-nav svg { display: block; width: 100%; height: 100%; }
+  .navline2 { fill: none; stroke: var(--book); stroke-width: 1.3; }
+  table.ep tr.click { cursor: pointer; }
+  table.ep tr.click:hover td { background: var(--grid); }
+  table.ep tr.sel td { background: var(--nav-win); }
+  .toolbar.tabbar { margin: 0 0 12px; }
+
+
+  /* ---------- seasonality / records / health */
+  .sgrid { display: grid; grid-template-columns: 1fr 2fr; gap: 12px; margin-top: 12px; }
+  .sgrid .tabcard { margin-top: 0; }
+  @media (max-width: 900px) { .sgrid { grid-template-columns: 1fr; } }
+  .sbar { position: relative; }
+  .sbar svg { display: block; width: 100%; }
+  .ctitle { font-weight: 700; font-size: 14px; }
+  .csub { color: var(--ink-3); font-size: 12px; margin: 2px 0 6px; }
+  .heatwrap { overflow-x: auto; }
+  table.heat { border-collapse: separate; border-spacing: 2px; width: 100%; font-size: 12px; min-width: 760px; }
+  table.heat th { color: var(--ink-3); font-weight: 600; background: none; position: static; padding: 4px 2px; text-align: center; border: 0; }
+  table.heat td { text-align: center; padding: 7px 2px; border-radius: 4px; border: 0; white-space: nowrap; }
+  table.heat td.rowh, table.heat th.rowh { text-align: left; font-weight: 600; color: var(--ink-2); padding-left: 4px; }
+  table.heat tr.foot td { color: var(--ink-2); font-weight: 600; }
+  .banner { padding: 14px 18px; display: flex; gap: 10px 18px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; }
+  .banner .big { font-size: 18px; font-weight: 700; }
+  .pill { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; background: var(--bg); border: 1px solid var(--line); font-size: 12.5px; font-weight: 600; color: var(--ink-2); }
+  .checks { list-style: none; margin: 0; padding: 0; }
+  .checks li { display: grid; grid-template-columns: 28px 1fr; gap: 10px; padding: 11px 4px; border-bottom: 1px solid var(--line); }
+  .checks li:last-child { border-bottom: 0; }
+  .ic { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 13px; color: #fff; margin-top: 1px; }
+  .ic.ok { background: var(--pos); } .ic.warn { background: var(--warn); } .ic.bad { background: var(--neg); } .ic.info { background: var(--ink-3); }
+  .checks .ct { font-weight: 600; }
+  .checks .cd { color: var(--ink-2); font-size: 13px; margin-top: 2px; max-width: 110ch; }
+  details.sec { padding: 10px 16px; margin-top: 10px; }
+  details.sec summary { cursor: pointer; font-weight: 600; }
+  details.sec .tblwrap { max-height: 360px; }
+  td.l, th.l { text-align: left !important; }
+
+  @media (max-width: 720px) {
+    #chartCard { padding: 14px 12px 10px; }
+    .seg button { padding: 7px 10px; }
+  }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="top">
+    <h1>MTF net flow dashboard</h1>
+    <div class="right">
+      <span class="meta" id="asof">Loading data…</span>
+      <button class="icon-btn" id="themeBtn" title="Switch light / dark" aria-label="Switch light or dark theme">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+      </button>
+    </div>
+  </div>
+
+  <section id="loader" class="card" aria-live="polite">
+    <h3>Your browser can’t read the CSV files directly from disk</h3>
+    <p id="loaderMsg">Browsers block <code>file://</code> pages from fetching neighbouring files. Two ways to continue:</p>
+    <p><b>1.</b> Double-click <code>start_dashboard.bat</code> (Windows) or run <code>./start_dashboard.sh</code> (Mac / Linux). It serves this folder at <code>http://localhost:8000</code> and opens the dashboard.</p>
+    <p><b>2.</b> Pick the <code>Claude</code> folder (or the three CSV files) below, or drop the files here. Nothing is uploaded; they are read in your browser.</p>
+    <div class="actions">
+      <label class="btn primary">Choose Claude folder<input id="pickDir" type="file" webkitdirectory directory multiple class="sr"></label>
+      <label class="btn">Choose CSV files<input id="pickFiles" type="file" accept=".csv" multiple class="sr"></label>
+      <button class="btn" id="retryBtn" type="button">Try again</button>
+    </div>
+  </section>
+
+  <nav class="tabs" role="tablist" aria-label="Dashboard sections">
+    <button type="button" role="tab" data-tab="flow" aria-selected="true">Net flow</button>
+    <button type="button" role="tab" data-tab="turn" aria-selected="false">Turnover &amp; holding period</button>
+    <button type="button" role="tab" data-tab="share" aria-selected="false">NSE / BSE share</button>
+    <button type="button" role="tab" data-tab="dd" aria-selected="false">Book drawdown</button>
+    <button type="button" role="tab" data-tab="season" aria-selected="false">Seasonality</button>
+    <button type="button" role="tab" data-tab="rec" aria-selected="false">Records &amp; flushes</button>
+    <button type="button" role="tab" data-tab="health" aria-selected="false">Data health</button>
+  </nav>
+
+  <div id="tab-flow" role="tabpanel">
+  <section class="stats" id="stats" aria-label="Summary"></section>
+
+  <section class="card" id="chartCard">
+    <div class="head">
+      <h2>Net flow over time</h2>
+      <div class="row">
+        <div class="seg" id="viewSeg" role="group" aria-label="Time view">
+          <button data-v="D" aria-pressed="false">Daily</button>
+          <button data-v="W" aria-pressed="false">Weekly</button>
+          <button data-v="M" aria-pressed="true">Monthly</button>
+          <button data-v="Y" aria-pressed="false">Yearly</button>
+        </div>
+        <button class="icon-btn" id="fsBtn" title="Full screen" aria-label="Toggle full screen">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <div class="toolbar">
+      <div class="grp"><label class="lbl">Exchange</label>
+        <div class="seg small" id="exSeg" role="group" aria-label="Exchange">
+          <button data-e="COMBINED" aria-pressed="true">Combined</button>
+          <button data-e="NSE" aria-pressed="false">NSE</button>
+          <button data-e="BSE" aria-pressed="false">BSE</button>
+        </div>
+      </div>
+      <div class="grp"><label class="lbl">Bars show</label>
+        <div class="seg small" id="modeSeg" role="group" aria-label="Bar metric">
+          <button data-m="net" aria-pressed="true">Net flow</button>
+          <button data-m="pct" aria-pressed="false">% of start book</button>
+          <button data-m="gross" aria-pressed="false">Fresh vs liquidated</button>
+        </div>
+      </div>
+      <div class="grp"><label class="lbl" for="lineSel">Line</label>
+        <select id="lineSel">
+          <option value="book">Total MTF book</option>
+          <option value="cum">Cumulative net flow</option>
+          <option value="none">None</option>
+        </select>
+      </div>
+      <span class="spacer"></span>
+      <div class="grp"><label class="lbl">Bars on screen</label>
+        <div class="seg small" id="zoomSeg" role="group" aria-label="Bars per screen"></div>
+        <button class="icon-btn" id="zoomOut" title="Show more bars (−)" aria-label="Show more bars"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M5 12h14"/></svg></button>
+        <button class="icon-btn" id="zoomIn" title="Show fewer bars (+)" aria-label="Show fewer bars"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
+      </div>
+    </div>
+
+    <div class="sub" id="subtitle"></div>
+
+    <div id="chartWrap" tabindex="0" aria-label="Net flow chart. Use left and right arrow keys to scroll, plus and minus to zoom.">
+      <svg id="plot" role="img"></svg>
+      <div id="tip" role="status"></div>
+    </div>
+
+    <div class="nav">
+      <button class="icon-btn" id="bStart" title="Jump to start (Home)" aria-label="Jump to start"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 17l-5-5 5-5M11 17l-5-5 5-5"/></svg></button>
+      <button class="icon-btn" id="bBack" title="Scroll back (←)" aria-label="Scroll back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></button>
+      <div id="navWrap" aria-label="Overview of the full history. Drag the highlighted window to scroll."><svg id="navSvg"></svg></div>
+      <button class="icon-btn" id="bFwd" title="Scroll forward (→)" aria-label="Scroll forward"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg></button>
+      <button class="icon-btn" id="bEnd" title="Jump to latest (End)" aria-label="Jump to latest"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 17l5-5-5-5M13 17l5-5-5-5"/></svg></button>
+    </div>
+    <div class="navinfo">
+      <span id="rangeInfo"></span>
+      <span class="hint">Drag the chart or the overview, use the mouse wheel or arrow keys to scroll. Ctrl + wheel or +/− to zoom. Click a bar to drill down.</span>
+    </div>
+
+    <div class="summary" id="summary"></div>
+    <div class="row" style="margin-top:8px"><span id="backChip"></span><label class="chk" style="display:inline-flex;gap:6px;align-items:center;color:var(--ink-2);font-size:12.5px;cursor:pointer"><input type="checkbox" id="partialChk" checked> Include current unfinished period</label><label class="chk" style="display:inline-flex;gap:6px;align-items:center;color:var(--ink-2);font-size:12.5px;cursor:pointer"><input type="checkbox" id="flagChk" checked> Show data-quality flags</label></div>
+  </section>
+
+  <details class="card tbl" id="tblBox">
+    <summary>Data for the bars on screen</summary>
+    <div class="row" style="margin-top:10px"><button class="btn" id="csvBtn" type="button">Download these rows as CSV</button><span class="hint" id="tblNote"></span></div>
+    <div class="tblwrap"><table id="tbl"></table></div>
+  </details>
+
+  </div>
+  <div id="tab-turn" role="tabpanel" hidden></div>
+  <div id="tab-share" role="tabpanel" hidden></div>
+  <div id="tab-dd" role="tabpanel" hidden></div>
+  <div id="tab-season" role="tabpanel" hidden></div>
+  <div id="tab-rec" role="tabpanel" hidden></div>
+  <div id="tab-health" role="tabpanel" hidden></div>
+
+  <p class="foot">Values are in ₹ crore. Net flow = fresh exposure − exposure liquidated. The total book is the outstanding funded exposure reported by the exchanges. In this data its change almost equals net flow, so it behaves like funded exposure rather than a price-marked value. Source: NSE and BSE daily MTF disclosures, compiled by mtf.trading (CC BY-SA 4.0) and processed with <code>mtf_netflow.py</code>. Flagged bars mark periods where the exchange files show a one-day jump above 20% or incomplete fresh/liquidated figures; treat them with care. The exchanges’ revised reporting format starts on 1 Oct 2025: that day alone adds about ₹7.0 K Cr (NSE) to October 2025’s net flow, and BSE’s book steps down about ₹1.8 K Cr without any matching flow. Gross fresh and liquidated amounts are not comparable across the date. Not investment advice.</p>
+</div>
+
+<script>
+(() => {
+'use strict';
+
+/* ------------------------------------------------------------------ config */
+const PATHS = { M: 'out/mtf_net_flow_monthly.csv', W: 'out/mtf_net_flow_weekly.csv', D: 'data/mtf_daily.csv' };
+const VIEWS = {
+  D: { name: 'Daily',   unit: 'day',   noun: 'days',   presets: [30, 60, 120, 250, 500], def: 60,  minPx: 54 },
+  W: { name: 'Weekly',  unit: 'week',  noun: 'weeks',  presets: [13, 26, 52, 104],      def: 26,  minPx: 60 },
+  M: { name: 'Monthly', unit: 'month', noun: 'months', presets: [6, 12, 24, 36],        def: 12,  minPx: 48 },
+  Y: { name: 'Yearly',  unit: 'year',  noun: 'years',  presets: [3, 5, 8],              def: 8,   minPx: 56 },
+};
+const MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const state = { view: 'M', exch: 'COMBINED', mode: 'net', line: 'book', n: 12, s: 0, partial: true, flags: true, back: null };
+const DATA = {};            // DATA[view][exchange] = rows
+const HAS = { D: false, W: false, M: false, Y: false };
+let hoverIdx = -1;
+
+/* ------------------------------------------------------------------ helpers */
+const $ = s => document.querySelector(s);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const num = v => { const x = parseFloat(v); return Number.isFinite(x) ? x : NaN; };
+const pd = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
+const bool = v => String(v).trim().toLowerCase() === 'true';
+const sgn = v => (v > 0 ? '+' : v < 0 ? '−' : '');
+const NS = 'http://www.w3.org/2000/svg';
+
+function fmtKCr(v, signed) {
+  if (!Number.isFinite(v)) return '–';
+  const a = Math.abs(v), s = signed ? sgn(v) : (v < 0 ? '−' : '');
+  if (a >= 1000) return `${s}₹${(a / 1000).toFixed(2)} K Cr`;
+  return `${s}₹${a.toFixed(2)} Cr`;
+}
+function fmtCompact(v) {            // bar labels when space is tight
+  const a = Math.abs(v);
+  return a >= 1000 ? (a / 1000).toFixed(a >= 10000 ? 1 : 2) + 'K' : a.toFixed(a >= 100 ? 0 : 1);
+}
+function fmtBookShort(v) {
+  if (!Number.isFinite(v)) return '';
+  if (v >= 10000) return `₹${Math.round(v / 1000)}K`;
+  if (v >= 1000) return `₹${(v / 1000).toFixed(1)}K`;
+  return `₹${Math.round(v)}`;
+}
+function fmtPct(v, signed) { return Number.isFinite(v) ? `${signed ? sgn(v) : (v < 0 ? '−' : '')}${Math.abs(v).toFixed(2)}%` : '–'; }
+const fmtDate = d => `${d.getDate()} ${MON[d.getMonth()]} ${d.getFullYear()}`;
+const fmtDM = d => `${d.getDate()} ${MON[d.getMonth()]}`;
+const el = (tag, attrs = {}, parent) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; };
+
+function niceTicks(lo, hi, count) {
+  if (!(hi > lo)) return [lo];
+  const raw = (hi - lo) / count, p = Math.pow(10, Math.floor(Math.log10(raw)));
+  const f = raw / p, step = (f < 1.5 ? 1 : f < 3 ? 2 : f < 7 ? 5 : 10) * p;
+  const out = []; for (let v = Math.ceil(lo / step) * step; v <= hi + 1e-9; v += step) out.push(Math.abs(v) < step * 1e-9 ? 0 : v);
+  return out;
+}
+
+/* ------------------------------------------------------------------ parsing */
+function parseCSV(text) {
+  const lines = text.replace(/^\uFEFF/, '').trim().split(/\r?\n/);
+  const head = lines[0].split(',').map(h => h.trim());
+  return lines.slice(1).filter(Boolean).map(l => { const c = l.split(','); const o = {}; head.forEach((h, i) => o[h] = (c[i] ?? '').trim()); return o; });
+}
+
+function buildPeriod(csv, view) {
+  const out = { COMBINED: [], NSE: [], BSE: [] };
+  for (const r of csv) {
+    const ex = (r.exchange || '').toUpperCase(); if (!out[ex]) continue;
+    let from, to;
+    if (view === 'M') { const [y, m] = r.period.split('-').map(Number); from = new Date(y, m - 1, 1); to = new Date(y, m, 0); }
+    else { to = pd(r.period); from = new Date(to); from.setDate(from.getDate() - 6); }
+    out[ex].push({
+      key: r.period, date: pd(r.last_trading_day), from, to,
+      net: num(r.net_flow_cr), fresh: num(r.fresh_cr), liq: num(r.liquidated_cr),
+      bookStart: num(r.book_start_cr), bookEnd: num(r.book_end_cr), pct: num(r.net_flow_pct_of_start),
+      cum: num(r.cumulative_net_flow_cr), days: num(r.trading_days), cov: num(r.flow_coverage),
+      outlier: bool(r.outlier_flag), partial: bool(r.is_partial),
+    });
+  }
+  for (const ex in out) out[ex].sort((a, b) => a.date - b.date);
+  return out;
+}
+
+function buildYearly(monthly) {
+  const out = {};
+  for (const ex in monthly) {
+    const g = new Map();
+    for (const r of monthly[ex]) { const y = r.key.slice(0, 4); if (!g.has(y)) g.set(y, []); g.get(y).push(r); }
+    out[ex] = [...g].map(([y, rows]) => {
+      const net = rows.reduce((a, r) => a + (r.net || 0), 0), bs = rows[0].bookStart, last = rows[rows.length - 1];
+      return { key: y, date: last.date, from: new Date(+y, 0, 1), to: new Date(+y, 11, 31), net,
+        fresh: rows.reduce((a, r) => a + (r.fresh || 0), 0), liq: rows.reduce((a, r) => a + (r.liq || 0), 0),
+        bookStart: bs, bookEnd: last.bookEnd, pct: bs > 0 ? net / bs * 100 : NaN, cum: last.cum,
+        days: rows.reduce((a, r) => a + (r.days || 0), 0), cov: Math.min(...rows.map(r => r.cov)),
+        outlier: rows.some(r => r.outlier), partial: last.partial };
+    });
+  }
+  return out;
+}
+
+function buildDaily(csv) {
+  const per = { NSE: new Map(), BSE: new Map() }, dset = new Set();
+  for (const r of csv) {
+    const ex = (r.exchange || '').toUpperCase(); if (!per[ex]) continue;
+    dset.add(r.date);
+    per[ex].set(r.date, { beg: num(r.beginning_outstanding) / 100, fresh: num(r.fresh_exposure) / 100,
+      liq: num(r.exposure_liquidated) / 100, end: num(r.end_outstanding) / 100 });
+  }
+  const dates = [...dset].sort();
+  const make = exList => {
+    const rows = [], last = {}; let cum = 0;
+    for (const d of dates) {
+      let fresh = 0, liq = 0, any = false, outl = false, bs = 0, be = 0, cov = 1;
+      for (const ex of exList) {
+        const row = per[ex].get(d);
+        if (row) {
+          any = true;
+          const f = Number.isFinite(row.fresh), l = Number.isFinite(row.liq);
+          fresh += f ? row.fresh : 0; liq += l ? row.liq : 0; if (!(f && l)) cov = 0;
+          bs += Number.isFinite(row.beg) ? row.beg : (last[ex] ?? row.end);
+          be += row.end;
+          if (last[ex] !== undefined && Math.abs(row.end / last[ex] - 1) > 0.2) outl = true;
+          last[ex] = row.end;
+        } else if (last[ex] !== undefined) { bs += last[ex]; be += last[ex]; }
+      }
+      if (!any) continue;
+      const net = fresh - liq; cum += net; const dt = pd(d);
+      rows.push({ key: d, date: dt, from: dt, to: dt, net, fresh, liq, bookStart: bs, bookEnd: be,
+        pct: bs > 0 ? net / bs * 100 : NaN, cum, days: 1, cov, outlier: outl, partial: false });
+    }
+    return rows;
+  };
+  return { COMBINED: make(['NSE', 'BSE']), NSE: make(['NSE']), BSE: make(['BSE']) };
+}
+
+function ingest(texts) {
+  for (const k of ['M', 'W', 'D']) {
+    if (!texts[k]) continue;
+    const csv = parseCSV(texts[k]);
+    DATA[k] = k === 'D' ? buildDaily(csv) : buildPeriod(csv, k);
+    HAS[k] = DATA[k].COMBINED.length > 0;
+  }
+  if (HAS.M) { DATA.Y = buildYearly(DATA.M); HAS.Y = true; }
+}
+
+/* ------------------------------------------------------------------ loading */
+async function loadFetch() {
+  const keys = Object.keys(PATHS), texts = {}; let ok = 0, firstErr = '';
+  await Promise.all(keys.map(async k => {
+    try { const r = await fetch(PATHS[k], { cache: 'no-store' }); if (!r.ok) throw new Error(`${PATHS[k]}: HTTP ${r.status}`); texts[k] = await r.text(); ok++; }
+    catch (e) { firstErr = firstErr || String(e.message || e); }
+  }));
+  if (!ok) throw new Error(firstErr || 'No files could be read');
+  let meta = null; try { const r = await fetch('data/mtf_daily_totals.meta.json', { cache: 'no-store' }); if (r.ok) meta = await r.json(); } catch (e) {}
+  return { texts, meta, missing: keys.filter(k => !texts[k]).map(k => PATHS[k]) };
+}
+
+async function loadFromFiles(fileList) {
+  const want = { M: 'mtf_net_flow_monthly.csv', W: 'mtf_net_flow_weekly.csv', D: 'mtf_daily.csv' }, texts = {};
+  let meta = null;
+  for (const f of fileList) { for (const k in want) if (f.name.toLowerCase() === want[k]) texts[k] = await f.text(); if (f.name.toLowerCase() === 'mtf_daily_totals.meta.json') { try { meta = JSON.parse(await f.text()); } catch (e) {} } }
+  if (!Object.keys(texts).length) throw new Error('None of the expected files were found. Look for mtf_net_flow_monthly.csv, mtf_net_flow_weekly.csv and mtf_daily.csv.');
+  return { texts, meta, missing: Object.keys(want).filter(k => !texts[k]).map(k => want[k]) };
+}
+
+function showLoader(msg) { $('#loader').classList.add('on'); if (msg) $('#loaderMsg').textContent = msg; }
+function hideLoader() { $('#loader').classList.remove('on'); }
+
+function start(result) {
+  META = result.meta || null;
+  ingest(result.texts); hideLoader();
+  for (const b of document.querySelectorAll('#viewSeg button')) b.disabled = !HAS[b.dataset.v];
+  const first = ['M', 'W', 'D', 'Y'].find(v => HAS[v]);
+  if (!HAS[state.view]) state.view = first;
+  state.n = VIEWS[state.view].def; goEnd();
+  const lastRow = DATA[first].COMBINED.at(-1);
+  const miss = result.missing.length ? ` · not found: ${result.missing.join(', ')}` : '';
+  $('#asof').textContent = `Data to ${fmtDate(lastRow.date)}${miss}`;
+  update();
+  onData();
+}
+
+/* ------------------------------------------------------------------ window / source */
+function curRows() {
+  const base = (DATA[state.view] || {})[state.exch] || [];
+  return state.partial ? base : base.filter(r => !r.partial);
+}
+function clampWin(len) { state.n = clamp(Math.round(state.n), Math.min(3, len), Math.max(len, 1)); state.s = clamp(Math.round(state.s), 0, Math.max(0, len - state.n)); }
+function goEnd() { const len = curRows().length; clampWin(len); state.s = Math.max(0, len - state.n); }
+
+function changeSource(mutator, resetN) {
+  const rows = curRows(), len = rows.length;
+  const atEnd = state.s + state.n >= len;
+  const c = rows[clamp(state.s + Math.floor(state.n / 2), 0, Math.max(0, len - 1))];
+  const cdate = c ? c.date : null;
+  mutator();
+  const nr = curRows(), nl = nr.length;
+  if (resetN) state.n = VIEWS[state.view].def;
+  clampWin(nl);
+  if (atEnd) state.s = Math.max(0, nl - state.n);
+  else if (cdate) {
+    let i = nr.findIndex(r => r.date >= cdate); if (i < 0) i = nl - 1;
+    state.s = clamp(i - Math.floor(state.n / 2), 0, Math.max(0, nl - state.n));
+  }
+}
+
+/* ------------------------------------------------------------------ chart */
+const wrap = $('#chartWrap'), svg = $('#plot'), tip = $('#tip');
+let geo = null;   // layout of the last draw, used by pointer handlers
+
+function barValue(r) { return state.mode === 'pct' ? (Number.isFinite(r.pct) ? r.pct : 0) : (Number.isFinite(r.net) ? r.net : 0); }
+
+function catLabel(r, i, shownBefore, lastYear, stride) {
+  const v = state.view, d = r.date; let t;
+  if (v === 'M') { const first = !shownBefore; t = MON[r.from.getMonth()]; if (first || r.from.getMonth() === 0 || stride > 1) t += ` ’${String(r.from.getFullYear()).slice(2)}`; }
+  else if (v === 'Y') t = r.key;
+  else { t = fmtDM(d); if (!shownBefore || d.getFullYear() !== lastYear) t += ` ’${String(d.getFullYear()).slice(2)}`; }
+  if (r.partial) t += v === 'Y' ? ' YTD' : '*';
+  return t;
+}
+
+function drawChart() {
+  const all = curRows(), vis = all.slice(state.s, state.s + state.n), N = vis.length;
+  const W = Math.max(320, wrap.clientWidth);
+  const H = document.fullscreenElement ? Math.max(380, innerHeight - 380) : (W < 560 ? 300 : 350);
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.setAttribute('height', H);
+  svg.replaceChildren();
+  if (!N) { const t = el('text', { x: W / 2, y: H / 2, 'text-anchor': 'middle', class: 'tick' }, svg); t.textContent = 'No data for this selection'; geo = null; return; }
+
+  const padL = W < 560 ? 40 : 52, padR = 14, padT = 14, padB = 40;
+  const plotW = W - padL - padR, step = plotW / N;
+  const yTop = padT + 24, yBot = H - padB - 24;
+
+  // value range
+  let vmax = 0, vmin = 0;
+  for (const r of vis) {
+    if (state.mode === 'gross') { vmax = Math.max(vmax, r.fresh || 0); vmin = Math.min(vmin, -(r.liq || 0)); }
+    else { const v = barValue(r); vmax = Math.max(vmax, v); vmin = Math.min(vmin, v); }
+  }
+  if (vmax === vmin) vmax = 1;
+  const Y = v => yTop + (vmax - v) / (vmax - vmin) * (yBot - yTop), y0 = Y(0);
+
+  // defs: hatch patterns for unfinished periods
+  const defs = el('defs', {}, svg);
+  for (const [id, cls] of [['hP', 'hatch-pos'], ['hN', 'hatch-neg']]) {
+    const p = el('pattern', { id, width: 6, height: 6, patternUnits: 'userSpaceOnUse', patternTransform: 'rotate(45)', class: cls }, defs);
+    el('line', { x1: 0, y1: 0, x2: 0, y2: 6, 'stroke-width': 3 }, p);
+  }
+
+  // grid + axis
+  const fmtTick = v => state.mode === 'pct' ? `${v.toFixed(0)}%` : (Math.abs(v) >= 1000 ? `${+(v / 1000).toFixed(1)}K` : `${v}`);
+  for (const t of niceTicks(vmin, vmax, 4)) {
+    if (t === 0) continue;
+    el('line', { x1: padL, x2: W - padR, y1: Y(t), y2: Y(t), class: 'gridline' }, svg);
+    const tx = el('text', { x: padL - 6, y: Y(t) + 4, 'text-anchor': 'end', class: 'tick' }, svg); tx.textContent = fmtTick(t);
+  }
+  el('line', { x1: padL, x2: W - padR, y1: y0, y2: y0, class: 'zero' }, svg);
+  { const tx = el('text', { x: padL - 6, y: y0 + 4, 'text-anchor': 'end', class: 'tick' }, svg); tx.textContent = '0'; }
+
+  // hover band placeholder (moved on hover)
+  const band = el('rect', { class: 'hover-band', x: -100, y: padT, width: step, height: H - padT - padB + 6, rx: 4, visibility: 'hidden', id: 'band' }, svg);
+
+  // bars
+  const bw = step >= 8 ? Math.min(step * 0.7, 92) : Math.max(1, step * 0.85);
+  const showLbl = step >= 52 ? 'full' : step >= 30 ? 'compact' : 'none';
+  vis.forEach((r, i) => {
+    const cx = padL + (i + 0.5) * step, x = cx - bw / 2;
+    const part = r.partial;
+    const rect = (v0, v1, neg) => {
+      const ya = Y(v0), yb = Y(v1), top = Math.min(ya, yb), h = Math.max(1, Math.abs(ya - yb));
+      const a = { x, y: top, width: bw, height: h, rx: bw > 6 ? 2 : 0 };
+      if (part) { a.fill = `url(#${neg ? 'hN' : 'hP'})`; a['stroke-width'] = 1.5; a['stroke-dasharray'] = '4 2'; a.class = neg ? 'partial-neg' : 'partial-pos'; a.style = 'fill-opacity:1'; }
+      else a.class = neg ? 'bar-neg' : 'bar-pos';
+      el('rect', a, svg);
+    };
+    if (state.mode === 'gross') {
+      if (r.fresh > 0) rect(0, r.fresh, false);
+      if (r.liq > 0) rect(0, -r.liq, true);
+      if (step >= 8 && Number.isFinite(r.net)) el('circle', { cx, cy: Y(r.net), r: Math.min(4, bw / 2), class: 'netdot' }, svg);
+    } else {
+      const v = barValue(r); rect(0, v, v < 0);
+    }
+    // value label on the side opposite the bar, as in the reference design
+    if (showLbl !== 'none') {
+      const v = barValue(r), neg = v < 0;
+      const txt = state.mode === 'pct' ? `${Math.abs(v).toFixed(showLbl === 'full' ? 2 : 1)}%`
+        : (showLbl === 'full' ? fmtKCr(Math.abs(v)) : fmtCompact(v));
+      const t = el('text', { x: cx, y: neg ? y0 - 6 : y0 + 15, 'text-anchor': 'middle', class: `lbl-t ${neg ? 'lbl-neg' : 'lbl-pos'}` }, svg);
+      t.textContent = txt;
+    }
+    if (state.flags && step >= 10 && (r.outlier || r.cov < 0.8)) {
+      const f = el('text', { x: cx, y: padT + 10, class: 'flag' }, svg); f.textContent = '⚠';
+    }
+  });
+
+  // line (book or cumulative)
+  if (state.line !== 'none') {
+    const lv = vis.map(r => state.line === 'book' ? r.bookEnd : r.cum);
+    const lo = Math.min(...lv), hi = Math.max(...lv), top = padT + 8, bot = yTop + (yBot - yTop) * 0.42;
+    const LY = v => hi === lo ? (top + bot) / 2 : bot - (v - lo) / (hi - lo) * (bot - top);
+    const pts = lv.map((v, i) => `${padL + (i + 0.5) * step},${LY(v)}`);
+    el('polyline', { points: pts.join(' '), class: 'bookline' }, svg);
+    if (step >= 7) lv.forEach((v, i) => el('circle', { cx: padL + (i + 0.5) * step, cy: LY(v), r: 3, class: 'bookdot' }, svg));
+    const stride = Math.max(1, Math.ceil(100 / step));
+    lv.forEach((v, i) => {
+      if ((N - 1 - i) % stride) return;
+      const t = el('text', { x: padL + (i + 0.5) * step, y: LY(v) - 10, 'text-anchor': 'middle', class: 'lbl-t lbl-book' }, svg);
+      t.textContent = fmtBookShort(v);
+    });
+  }
+
+  // category labels
+  const stride = Math.max(1, Math.ceil(VIEWS[state.view].minPx / step));
+  let shown = false, lastYear = null;
+  vis.forEach((r, i) => {
+    if ((N - 1 - i) % stride) return;
+    const t = el('text', { x: padL + (i + 0.5) * step, y: H - padB + 18, 'text-anchor': 'middle', class: 'cat' }, svg);
+    t.textContent = catLabel(r, i, shown, lastYear, stride); shown = true; lastYear = r.date.getFullYear();
+  });
+
+  svg.setAttribute('aria-label', `${VIEWS[state.view].name} net flow, ${N} bars from ${fmtDate(vis[0].from)} to ${fmtDate(vis[N - 1].to)}`);
+  geo = { padL, padR, step, N, vis, W, H, padT, padB, bandEl: band };
+}
+
+/* ------------------------------------------------------------------ tooltip + interaction */
+function showTip(i, clientX) {
+  if (!geo || i < 0 || i >= geo.N) { hideTip(); return; }
+  const r = geo.vis[i];
+  geo.bandEl.setAttribute('x', geo.padL + i * geo.step); geo.bandEl.setAttribute('visibility', 'visible');
+  const v = state.view, title = v === 'M' ? `${MON[r.from.getMonth()]} ${r.from.getFullYear()}` : v === 'Y' ? r.key
+    : v === 'W' ? `Week ending ${fmtDate(r.to)}` : fmtDate(r.date);
+  const cls = r.net >= 0 ? 'pos' : 'neg';
+  const notes = [];
+  if (r.partial) notes.push(v === 'Y' ? 'Year to date, not finished.' : 'Period not finished yet.');
+  if (r.outlier) notes.push('The book moved more than 20% in one day. This is probably an exchange reporting break.');
+  if (r.cov < 0.8) notes.push('Fresh or liquidated figures are missing on some days, so net flow may be understated.');
+  tip.innerHTML = `<div class="t"><span>${title}</span><span class="${cls}">${fmtKCr(r.net, true)}</span></div>
+    <div class="r"><span>Net flow</span><b class="${cls}">${fmtKCr(r.net, true)} (${fmtPct(r.pct, true)})</b></div>
+    <div class="r"><span>Fresh exposure</span><b>${fmtKCr(r.fresh)}</b></div>
+    <div class="r"><span>Liquidated</span><b>${fmtKCr(r.liq)}</b></div>
+    <div class="r"><span>Book at start</span><b>${fmtKCr(r.bookStart)}</b></div>
+    <div class="r"><span>Book at end</span><b>${fmtKCr(r.bookEnd)}</b></div>
+    <div class="r"><span>Cumulative net flow</span><b>${fmtKCr(r.cum)}</b></div>
+    ${v === 'D' ? '' : `<div class="r"><span>Trading days</span><b>${r.days}</b></div>`}
+    ${notes.length ? `<div class="note">${notes.join(' ')}</div>` : ''}`;
+  tip.classList.add('on');
+  const tw = tip.offsetWidth, th = tip.offsetHeight, wr = wrap.getBoundingClientRect();
+  let x = clientX - wr.left + 16; if (x + tw > wr.width - 4) x = clientX - wr.left - tw - 16;
+  tip.style.left = `${Math.max(4, x)}px`; tip.style.top = `${clamp(30, 0, Math.max(0, wr.height - th - 4))}px`;
+}
+function hideTip() { tip.classList.remove('on'); const b = $('#band'); if (b) b.setAttribute('visibility', 'hidden'); }
+
+function idxAt(clientX) { if (!geo) return -1; const wr = wrap.getBoundingClientRect(); const x = clientX - wr.left - geo.padL; return Math.floor(x / geo.step); }
+
+let drag = null;
+wrap.addEventListener('pointerdown', e => {
+  if (e.button !== 0 || !geo) return;
+  drag = { x: e.clientX, s: state.s, moved: false, idx: idxAt(e.clientX) };
+  wrap.setPointerCapture(e.pointerId);
+});
+wrap.addEventListener('pointermove', e => {
+  if (!geo) return;
+  if (drag) {
+    const dx = e.clientX - drag.x;
+    if (Math.abs(dx) > 4) { drag.moved = true; svg.classList.add('dragging'); hideTip(); }
+    if (drag.moved) { const ns = drag.s - Math.round(dx / geo.step); if (ns !== state.s) { state.s = ns; clampWin(curRows().length); update(true); } }
+  } else showTip(idxAt(e.clientX), e.clientX);
+});
+const endDrag = e => {
+  if (!drag) return;
+  const wasClick = !drag.moved, idx = drag.idx; drag = null; svg.classList.remove('dragging');
+  if (wasClick && geo && idx >= 0 && idx < geo.N) drill(geo.vis[idx]);
+};
+wrap.addEventListener('pointerup', endDrag);
+wrap.addEventListener('pointercancel', () => { drag = null; svg.classList.remove('dragging'); });
+wrap.addEventListener('pointerleave', () => { if (!drag) hideTip(); });
+
+wrap.addEventListener('wheel', e => {
+  if (!geo) return; e.preventDefault();
+  if (e.ctrlKey || e.metaKey) { zoomBy(e.deltaY > 0 ? 1.25 : 0.8, idxAt(e.clientX)); return; }
+  const d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+  scrollBy(Math.sign(d) * Math.max(1, Math.round(state.n / 14)));
+}, { passive: false });
+
+wrap.addEventListener('keydown', e => {
+  const big = Math.max(1, Math.floor(state.n / 2));
+  if (e.key === 'ArrowLeft') scrollBy(e.shiftKey ? -big : -1);
+  else if (e.key === 'ArrowRight') scrollBy(e.shiftKey ? big : 1);
+  else if (e.key === 'PageUp') scrollBy(-big); else if (e.key === 'PageDown') scrollBy(big);
+  else if (e.key === 'Home') { state.s = 0; update(); }
+  else if (e.key === 'End') { goEnd(); update(); }
+  else if (e.key === '+' || e.key === '=') zoomBy(0.8);
+  else if (e.key === '-' || e.key === '_') zoomBy(1.25);
+  else return;
+  e.preventDefault();
+});
+
+function scrollBy(k) { state.s += k; clampWin(curRows().length); update(); }
+function zoomBy(f, anchorIdx) {
+  const len = curRows().length, oldN = state.n;
+  const a = Number.isFinite(anchorIdx) && anchorIdx >= 0 ? clamp(anchorIdx, 0, oldN - 1) : oldN / 2;
+  const frac = a / oldN, anchorAbs = state.s + a;
+  state.n = clamp(Math.round(oldN * f), Math.min(3, len), len);
+  if (state.n === oldN && f !== 1) state.n = clamp(oldN + (f > 1 ? 1 : -1), Math.min(3, len), len);
+  state.s = Math.round(anchorAbs - frac * state.n); clampWin(len); update();
+}
+function setN(n) { const len = curRows().length; const end = state.s + state.n; state.n = clamp(n, Math.min(3, len), len); state.s = end - state.n; if (end >= len) state.s = len - state.n; clampWin(len); update(); }
+
+/* drill down: Yearly -> Monthly -> Daily, Weekly -> Daily */
+function drill(r) {
+  const next = { Y: 'M', M: 'D', W: 'D' }[state.view];
+  if (!next || !HAS[next]) return;
+  const from = state.view, back = { view: state.view, s: state.s, n: state.n };
+  state.view = next; state.back = back;
+  const rows = curRows();
+  let i0 = rows.findIndex(x => x.date >= r.from); if (i0 < 0) i0 = rows.length - 1;
+  let i1 = -1; rows.forEach((x, i) => { if (x.date <= r.to) i1 = i; }); if (i1 < i0) i1 = i0;
+  let n = i1 - i0 + 1;
+  if (n < 12) { const pad = Math.ceil((12 - n) / 2); i0 = Math.max(0, i0 - pad); n = 12; }
+  state.n = n; state.s = i0; clampWin(rows.length); update();
+}
+$('#backChip').addEventListener('click', e => {
+  if (e.target.tagName !== 'BUTTON' || !state.back) return;
+  const b = state.back; state.view = b.view; state.n = b.n; state.s = b.s; state.back = null; clampWin(curRows().length); update();
+});
+
+/* ------------------------------------------------------------------ navigator (overview) */
+const navWrap = $('#navWrap'), navSvg = $('#navSvg');
+let navGeo = null, navDrag = null;
+function drawNav() {
+  const all = curRows(), len = all.length, W = Math.max(200, navWrap.clientWidth), H = 52;
+  navSvg.setAttribute('viewBox', `0 0 ${W} ${H}`); navSvg.replaceChildren();
+  if (!len) { navGeo = null; return; }
+  const vals = all.map(barValue), mx = Math.max(1e-9, ...vals.map(Math.abs)), mid = H * 0.62, amp = H * 0.34;
+  const bw = Math.max(0.6, W / len * 0.8); let pp = '', pn = '';
+  all.forEach((r, i) => {
+    const x = (i + 0.5) / len * W - bw / 2, v = vals[i], h = Math.max(0.5, Math.abs(v) / mx * amp);
+    if (v >= 0) pp += `M${x.toFixed(1)} ${(mid - h).toFixed(1)}h${bw.toFixed(1)}v${h.toFixed(1)}h-${bw.toFixed(1)}z`;
+    else pn += `M${x.toFixed(1)} ${mid.toFixed(1)}h${bw.toFixed(1)}v${h.toFixed(1)}h-${bw.toFixed(1)}z`;
+  });
+  el('path', { d: pp, class: 'navbar-pos' }, navSvg); el('path', { d: pn, class: 'navbar-neg' }, navSvg);
+  if (state.line !== 'none') {
+    const lv = all.map(r => state.line === 'book' ? r.bookEnd : r.cum), lo = Math.min(...lv), hi = Math.max(...lv);
+    const LY = v => hi === lo ? 12 : 4 + (1 - (v - lo) / (hi - lo)) * 20;
+    const stepI = Math.max(1, Math.floor(len / 400));
+    const pts = []; for (let i = 0; i < len; i += stepI) pts.push(`${((i + 0.5) / len * W).toFixed(1)},${LY(lv[i]).toFixed(1)}`);
+    el('polyline', { points: pts.join(' '), class: 'navline' }, navSvg);
+  }
+  const wx = state.s / len * W, ww = Math.max(6, state.n / len * W);
+  el('rect', { x: wx, y: 1, width: ww, height: H - 2, rx: 4, class: 'navwin' }, navSvg);
+  el('rect', { x: wx - 1.5, y: H / 2 - 9, width: 3, height: 18, rx: 1.5, class: 'navhandle' }, navSvg);
+  el('rect', { x: wx + ww - 1.5, y: H / 2 - 9, width: 3, height: 18, rx: 1.5, class: 'navhandle' }, navSvg);
+  navGeo = { len, W, wx, ww };
+}
+function navZone(clientX) {
+  if (!navGeo) return null; const r = navWrap.getBoundingClientRect(), x = (clientX - r.left) / r.width * navGeo.W, { wx, ww } = navGeo;
+  const edge = Math.min(8, ww / 3);
+  if (x >= wx - 6 && x <= wx + edge) return 'L';
+  if (x >= wx + ww - edge && x <= wx + ww + 6) return 'R';
+  if (x > wx && x < wx + ww) return 'pan';
+  return 'jump';
+}
+navWrap.addEventListener('pointerdown', e => {
+  if (!navGeo) return; const z = navZone(e.clientX), len = navGeo.len, r = navWrap.getBoundingClientRect();
+  const idx = (e.clientX - r.left) / r.width * len;
+  navDrag = { z, s0: state.s, n0: state.n, off: z === 'pan' ? idx - state.s : state.n / 2 };
+  navWrap.setPointerCapture(e.pointerId);
+  if (z === 'jump') { state.s = Math.round(idx - state.n / 2); clampWin(len); update(); navDrag.z = 'pan'; }
+});
+navWrap.addEventListener('pointermove', e => {
+  if (!navGeo) return; const r = navWrap.getBoundingClientRect(), len = navGeo.len, idx = (e.clientX - r.left) / r.width * len;
+  if (!navDrag) { const z = navZone(e.clientX); navWrap.style.cursor = z === 'L' || z === 'R' ? 'ew-resize' : z === 'pan' ? 'grab' : 'pointer'; return; }
+  const end0 = navDrag.s0 + navDrag.n0;
+  if (navDrag.z === 'pan') state.s = Math.round(idx - navDrag.off);
+  else if (navDrag.z === 'L') { const ns = clamp(Math.round(idx), 0, end0 - 3); state.s = ns; state.n = end0 - ns; }
+  else if (navDrag.z === 'R') { const ne = clamp(Math.round(idx), navDrag.s0 + 3, len); state.n = ne - navDrag.s0; state.s = navDrag.s0; }
+  clampWin(len); update();
+});
+navWrap.addEventListener('pointerup', () => { navDrag = null; });
+navWrap.addEventListener('pointercancel', () => { navDrag = null; });
+
+/* ------------------------------------------------------------------ text, cards, table */
+function updateStats() {
+  const view = HAS.M ? 'M' : HAS.W ? 'W' : 'D';
+  const rows = (DATA[view] || {})[state.exch] || [];
+  const box = $('#stats'); box.replaceChildren();
+  if (!rows.length) return;
+  const last = rows.at(-1), done = rows.filter(r => !r.partial).at(-1), part = rows.find(r => r.partial);
+  const cards = [];
+  cards.push(['Total MTF book', fmtKCr(last.bookEnd), `as of ${fmtDate(last.date)}`, '']);
+  if (HAS.M && done) cards.push([`Last full month (${MON[done.from.getMonth()]} ${done.from.getFullYear()})`, fmtKCr(done.net, true), `${fmtPct(done.pct, true)} of start book`, done.net >= 0 ? 'pos' : 'neg']);
+  if (HAS.M && part) cards.push([`${MON[part.from.getMonth()]} so far`, fmtKCr(part.net, true), `to ${fmtDate(part.date)}`, part.net >= 0 ? 'pos' : 'neg']);
+  if (HAS.M) {
+    const yr = last.from.getFullYear(), ytd = rows.filter(r => r.from.getFullYear() === yr).reduce((a, r) => a + (r.net || 0), 0);
+    cards.push([`${yr} year to date`, fmtKCr(ytd, true), 'sum of monthly net flows', ytd >= 0 ? 'pos' : 'neg']);
+    const l12 = rows.slice(-12), s12 = l12.reduce((a, r) => a + (r.net || 0), 0);
+    cards.push(['Last 12 months', fmtKCr(s12, true), `${MON[l12[0].from.getMonth()]} ’${String(l12[0].from.getFullYear()).slice(2)} to ${MON[l12.at(-1).from.getMonth()]} ’${String(l12.at(-1).from.getFullYear()).slice(2)}`, s12 >= 0 ? 'pos' : 'neg']);
+  }
+  for (const [k, v, s, c] of cards) {
+    const d = document.createElement('div'); d.className = 'card stat';
+    d.innerHTML = `<div class="k"></div><div class="v ${c}"></div><div class="s"></div>`;
+    d.children[0].textContent = k; d.children[1].textContent = v; d.children[2].textContent = s; box.appendChild(d);
+  }
+}
+
+function updateText() {
+  const all = curRows(), len = all.length, vis = all.slice(state.s, state.s + state.n), V = VIEWS[state.view];
+  if (!vis.length) { $('#summary').textContent = ''; $('#subtitle').textContent = ''; $('#rangeInfo').textContent = ''; return; }
+  const atEnd = state.s + state.n >= len, partialIn = vis.some(r => r.partial);
+  const what = state.mode === 'pct' ? `net flow as % of start-of-${V.unit} book` : state.mode === 'gross' ? 'fresh exposure vs liquidated' : `net flow per ${V.unit}`;
+  const win = atEnd ? `last ${vis.length} ${vis.length === 1 ? V.unit : V.noun}` : `${fmtDate(vis[0].from)} to ${fmtDate(vis.at(-1).to)}`;
+  const lineTxt = state.line === 'book' ? ' · line = total book' : state.line === 'cum' ? ' · line = cumulative net flow' : '';
+  $('#subtitle').textContent = `${what} · ${win}${lineTxt}`;
+
+  const sum = vis.reduce((a, r) => a + (r.net || 0), 0), cls = sum >= 0 ? 'pos' : 'neg';
+  const latest = all.at(-1), endBook = vis.at(-1).bookEnd;
+  const bookTxt = state.line === 'cum'
+    ? `the line is cumulative net flow since the start of the data`
+    : `the line is the total MTF book (${atEnd ? 'now' : `${fmtKCr(endBook)} at the end of this window, latest`} <b>${fmtKCr(latest.bookEnd)}</b>)`;
+  $('#summary').innerHTML = `Net <b class="${cls}">${sum >= 0 ? 'build' : 'unwind'}</b> of <b>${fmtKCr(Math.abs(sum))}</b> over the ${atEnd ? 'last' : 'selected'} ${vis.length} ${vis.length === 1 ? V.unit : V.noun} · <span class="pos">green</span> = leverage building, <span class="neg">red</span> = unwinding · ${bookTxt}.${partialIn ? ` <span class="hint">* ${state.view === 'Y' ? 'year to date' : 'unfinished period (to ' + fmtDate(all.filter(r => r.partial).at(-1).date) + ')'}, shown hatched.</span>` : ''}`;
+  $('#rangeInfo').textContent = `${fmtDate(vis[0].from)} → ${fmtDate(vis.at(-1).to)} · showing ${vis.length} of ${len} ${V.noun}`;
+}
+
+function updateTable() {
+  const box = $('#tblBox'); if (!box.open) return;
+  const all = curRows(), vis = all.slice(state.s, state.s + state.n), cap = 500, rows = vis.slice(-cap);
+  const head = ['Period', 'Net flow (₹ Cr)', '% of start', 'Fresh (₹ Cr)', 'Liquidated (₹ Cr)', 'Book end (₹ Cr)', 'Cumulative (₹ Cr)', 'Flags'];
+  const f2 = v => Number.isFinite(v) ? v.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '–';
+  let h = `<thead><tr>${head.map(x => `<th>${x}</th>`).join('')}</tr></thead><tbody>`;
+  for (const r of [...rows].reverse()) {
+    const fl = [r.partial ? 'unfinished' : '', r.outlier ? 'jump >20%' : '', r.cov < 0.8 ? 'missing flow data' : ''].filter(Boolean).join(', ');
+    h += `<tr><td>${r.key}</td><td class="${r.net >= 0 ? 'pos' : 'neg'}">${f2(r.net)}</td><td>${Number.isFinite(r.pct) ? r.pct.toFixed(2) + '%' : '–'}</td><td>${f2(r.fresh)}</td><td>${f2(r.liq)}</td><td>${f2(r.bookEnd)}</td><td>${f2(r.cum)}</td><td>${fl}</td></tr>`;
+  }
+  $('#tbl').innerHTML = h + '</tbody>';
+  $('#tblNote').textContent = vis.length > cap ? `Showing the latest ${cap} of ${vis.length}. The download has all ${vis.length}.` : '';
+}
+$('#tblBox').addEventListener('toggle', updateTable);
+$('#csvBtn').addEventListener('click', () => {
+  const vis = curRows().slice(state.s, state.s + state.n); if (!vis.length) return;
+  const cols = ['period', 'from', 'to', 'net_flow_cr', 'net_flow_pct_of_start', 'fresh_cr', 'liquidated_cr', 'book_start_cr', 'book_end_cr', 'cumulative_net_flow_cr', 'trading_days', 'flow_coverage', 'jump_over_20pct', 'unfinished'];
+  const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const lines = [cols.join(',')].concat(vis.map(r => [r.key, iso(r.from), iso(r.to), r.net, r.pct, r.fresh, r.liq, r.bookStart, r.bookEnd, r.cum, r.days, r.cov, r.outlier, r.partial].map(x => Number.isFinite(x) ? +x.toFixed(4) : x).join(',')));
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([lines.join('\n')], { type: 'text/csv' }));
+  a.download = `mtf_${state.view}_${state.exch}_${iso(vis[0].from)}_${iso(vis.at(-1).to)}.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+});
+
+/* ------------------------------------------------------------------ controls */
+function syncControls() {
+  const len = curRows().length, V = VIEWS[state.view];
+  for (const b of document.querySelectorAll('#viewSeg button')) b.setAttribute('aria-pressed', b.dataset.v === state.view);
+  for (const b of document.querySelectorAll('#exSeg button')) b.setAttribute('aria-pressed', b.dataset.e === state.exch);
+  for (const b of document.querySelectorAll('#modeSeg button')) b.setAttribute('aria-pressed', b.dataset.m === state.mode);
+  $('#lineSel').value = state.line; $('#partialChk').checked = state.partial; $('#flagChk').checked = state.flags;
+  const z = $('#zoomSeg'); z.replaceChildren();
+  const presets = V.presets.filter(p => p < len);
+  for (const p of presets.concat([len])) {
+    const b = document.createElement('button'); const isAll = p === len;
+    b.textContent = isAll ? 'All' : (state.view === 'D' ? `${p}d` : state.view === 'W' ? `${p}w` : state.view === 'M' ? (p % 12 === 0 && p >= 12 ? `${p / 12}y` : `${p}m`) : `${p}y`);
+    b.title = `${p} ${V.noun} on screen`; b.setAttribute('aria-pressed', state.n === p); b.addEventListener('click', () => setN(p)); z.appendChild(b);
+  }
+  $('#zoomOut').disabled = state.n >= len; $('#zoomIn').disabled = state.n <= Math.min(3, len);
+  const atStart = state.s <= 0, atEnd = state.s + state.n >= len;
+  $('#bStart').disabled = $('#bBack').disabled = atStart; $('#bEnd').disabled = $('#bFwd').disabled = atEnd;
+  const chip = $('#backChip');
+  chip.innerHTML = state.back ? `<span class="chip">Drilled into ${V.name.toLowerCase()} view <button type="button">Back to ${VIEWS[state.back.view].name.toLowerCase()}</button></span>` : '';
+  $('#modeSeg').querySelector('[data-m="gross"]').disabled = false;
+}
+
+function update(fromDrag) {
+  clampWin(curRows().length);
+  syncControls(); drawChart(); drawNav(); updateText(); updateStats(); updateTable();
+}
+
+for (const b of document.querySelectorAll('#viewSeg button')) b.addEventListener('click', () => { if (b.dataset.v === state.view || !HAS[b.dataset.v]) return; state.back = null; changeSource(() => { state.view = b.dataset.v; }, true); update(); });
+for (const b of document.querySelectorAll('#exSeg button')) b.addEventListener('click', () => { changeSource(() => { state.exch = b.dataset.e; }); update(); });
+for (const b of document.querySelectorAll('#modeSeg button')) b.addEventListener('click', () => { state.mode = b.dataset.m; update(); });
+$('#lineSel').addEventListener('change', e => { state.line = e.target.value; update(); });
+$('#partialChk').addEventListener('change', e => { changeSource(() => { state.partial = e.target.checked; }); update(); });
+$('#flagChk').addEventListener('change', e => { state.flags = e.target.checked; update(); });
+$('#zoomOut').addEventListener('click', () => zoomBy(1.5));
+$('#zoomIn').addEventListener('click', () => zoomBy(1 / 1.5));
+$('#bStart').addEventListener('click', () => { state.s = 0; update(); });
+$('#bEnd').addEventListener('click', () => { goEnd(); update(); });
+$('#bBack').addEventListener('click', () => scrollBy(-Math.max(1, Math.floor(state.n / 2))));
+$('#bFwd').addEventListener('click', () => scrollBy(Math.max(1, Math.floor(state.n / 2))));
+$('#fsBtn').addEventListener('click', () => { if (document.fullscreenElement) document.exitFullscreen(); else $('#chartCard').requestFullscreen?.(); });
+document.addEventListener('fullscreenchange', () => update());
+$('#themeBtn').addEventListener('click', () => {
+  const root = document.documentElement, dark = root.dataset.theme ? root.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+  root.dataset.theme = dark ? 'light' : 'dark'; try { localStorage.setItem('mtf-theme', root.dataset.theme); } catch (e) {}
+});
+try { const t = localStorage.getItem('mtf-theme'); if (t) document.documentElement.dataset.theme = t; } catch (e) {}
+
+let raf = 0; new ResizeObserver(() => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { if (Object.keys(DATA).length) { drawChart(); drawNav(); } }); }).observe(wrap);
+
+/* ================================================================== analysis tabs: shared pieces */
+const exRows = (v, ex) => ((DATA[v] || {})[ex]) || [];
+const daysBetween = (a, b) => Math.round((b - a) / 86400000);
+const monLabel = d => `${MON[d.getMonth()]} ${d.getFullYear()}`;
+const medianOf = a => { const v = a.filter(Number.isFinite).sort((x, y) => x - y); return v.length ? v[Math.floor(v.length / 2)] : NaN; };
+const meanOf = a => { const v = a.filter(Number.isFinite); return v.length ? v.reduce((x, y) => x + y, 0) / v.length : NaN; };
+const svgI = p => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
+const BREAK = { date: new Date(2025, 9, 1), label: 'New reporting format, 1 Oct 2025' };
+const GRAN = { D: 'Daily', W: 'Weekly', M: 'Monthly' };
+const GRAN_NOUN = { D: 'days', W: 'weeks', M: 'months' };
+const DEF_MONTHS = { M: 36, W: 24, D: 12 };
+const PER_YEAR = { D: 250, W: 52, M: 12 };
+
+function renderCards(box, cards) {
+  box.replaceChildren();
+  for (const [k, v, s, c] of cards) {
+    const d = document.createElement('div'); d.className = 'card stat';
+    d.innerHTML = '<div class="k"></div><div class="v"></div><div class="s"></div>';
+    d.children[0].textContent = k; d.children[1].textContent = v; if (c) d.children[1].classList.add(c); d.children[2].textContent = s;
+    box.appendChild(d);
+  }
+}
+function bindSeg(root, attr, get, set) {
+  const sync = () => root.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset[attr] === get()));
+  root.querySelectorAll('button').forEach(b => b.addEventListener('click', () => { if (b.disabled || b.dataset[attr] === get()) return; set(b.dataset[attr]); sync(); }));
+  sync(); return sync;
+}
+
+/* Shared time-series view: stacked panels that share one x-axis, with scroll, zoom, overview strip and hover. */
+function makeTSView(mount, opts) {
+  const st = { n: 36, s: 0, rows: [], gran: 'M', perYear: 12 };
+  mount.classList.add('tsv');
+  mount.innerHTML = `
+    <div class="tsv-top"><div class="sub tsv-sub"></div>
+      <div class="grp"><span class="lbl">Bars on screen</span><div class="seg small tsv-zoom"></div>
+        <button type="button" class="icon-btn tsv-zout" title="Show more bars (−)" aria-label="Show more bars">${svgI('<path d="M5 12h14"/>')}</button>
+        <button type="button" class="icon-btn tsv-zin" title="Show fewer bars (+)" aria-label="Show fewer bars">${svgI('<path d="M12 5v14M5 12h14"/>')}</button></div></div>
+    <div class="tsv-panels" tabindex="0" aria-label="Charts. Left and right arrow keys scroll, plus and minus zoom."><div class="tsv-tip" role="status"></div></div>
+    <div class="nav">
+      <button type="button" class="icon-btn tsv-bs" title="Jump to start (Home)" aria-label="Jump to start">${svgI('<path d="M18 17l-5-5 5-5M11 17l-5-5 5-5"/>')}</button>
+      <button type="button" class="icon-btn tsv-bb" title="Scroll back (←)" aria-label="Scroll back">${svgI('<path d="M15 18l-6-6 6-6"/>')}</button>
+      <div class="tsv-nav" aria-label="Overview of the full history. Drag the highlighted window to scroll."><svg></svg></div>
+      <button type="button" class="icon-btn tsv-bf" title="Scroll forward (→)" aria-label="Scroll forward">${svgI('<path d="M9 18l6-6-6-6"/>')}</button>
+      <button type="button" class="icon-btn tsv-be" title="Jump to latest (End)" aria-label="Jump to latest">${svgI('<path d="M6 17l5-5-5-5M13 17l5-5-5-5"/>')}</button>
+    </div>
+    <div class="navinfo"><span class="tsv-range"></span><span class="hint">Drag the chart or the overview, or use the mouse wheel or arrow keys, to scroll. Ctrl + wheel or +/− to zoom.</span></div>`;
+  const q = s => mount.querySelector(s);
+  const panelsEl = q('.tsv-panels'), tipEl = q('.tsv-tip'), navWrap = q('.tsv-nav'), navSvg = q('.tsv-nav svg'), zoomEl = q('.tsv-zoom');
+  let geo = null, navGeo = null, drag = null, navDrag = null, lastW = 0;
+
+  const len = () => st.rows.length;
+  function clampWin() { const L = len(); st.n = clamp(Math.round(st.n), Math.min(3, L), Math.max(L, 1)); st.s = clamp(Math.round(st.s), 0, Math.max(0, L - st.n)); }
+
+  /* ---- panels */
+  function catText(r, shown, lastYear, stride) {
+    if (st.gran === 'M') { let t = MON[r.from.getMonth()]; if (!shown || r.from.getMonth() === 0 || stride > 1) t += ` ’${String(r.from.getFullYear()).slice(2)}`; return t + (r.partial ? '*' : ''); }
+    let t = fmtDM(r.date); if (!shown || r.date.getFullYear() !== lastYear) t += ` ’${String(r.date.getFullYear()).slice(2)}`; return t + (r.partial ? '*' : '');
+  }
+  function drawPanels() {
+    panelsEl.querySelectorAll('.tsv-panel').forEach(n => n.remove());
+    const vis = st.rows.slice(st.s, st.s + st.n), N = vis.length, W = Math.max(320, panelsEl.clientWidth);
+    if (!N) { const d = document.createElement('div'); d.className = 'tsv-panel tsv-empty'; d.textContent = 'No data for this selection'; panelsEl.insertBefore(d, tipEl); geo = null; return; }
+    const padL = W < 560 ? 40 : 52, padR = 14, step = (W - padL - padR) / N, cfgs = opts.panels();
+    geo = { vis, N, W, padL, step, panels: [] };
+    const X = i => padL + (i + 0.5) * step;
+
+    cfgs.forEach((cfg, pi) => {
+      const last = pi === cfgs.length - 1, padT = 10, padB = last ? 26 : 6, H = cfg.height + (last ? 26 : 0), yTop = padT, yBot = H - padB;
+      const box = document.createElement('div'); box.className = 'tsv-panel';
+      const head = document.createElement('div'); head.className = 'tsv-ptitle';
+      const tt = document.createElement('span'); tt.textContent = cfg.title; head.appendChild(tt);
+      const lg = document.createElement('span'); lg.className = 'lgs';
+      lg.innerHTML = cfg.series.filter(s => s.label).map(s => `<span class="lg"><i style="background:${s.color}"></i>${s.label}</span>`).join('');
+      head.appendChild(lg); box.appendChild(head);
+      const svg = el('svg', { viewBox: `0 0 ${W} ${H}`, height: H, role: 'img', 'aria-label': cfg.title }); box.appendChild(svg);
+      panelsEl.insertBefore(box, tipEl);
+
+      // value range
+      const stk = cfg.series.filter(s => s.kind === 'stackarea');
+      const tot = vis.map(r => stk.reduce((a, s) => a + (Number.isFinite(r[s.key]) ? r[s.key] : 0), 0));
+      let vals = []; for (const s of cfg.series) if (s.kind !== 'stackarea') for (const r of vis) if (Number.isFinite(r[s.key])) vals.push(r[s.key]);
+      if (stk.length) vals = vals.concat(tot);
+      if (!vals.length) vals = [0, 1];
+      let lo = Math.min(...vals), hi = Math.max(...vals);
+      if (cfg.robust && vals.length > 20) { const sv = [...vals].sort((a, b) => a - b); lo = sv[Math.floor(sv.length * 0.02)]; hi = sv[Math.ceil(sv.length * 0.98) - 1]; }
+      if (cfg.zero) { lo = Math.min(lo, 0); hi = Math.max(hi, 0); }
+      if (hi === lo) hi = lo + 1;
+      const pad = (hi - lo) * 0.07;
+      if (!(cfg.zero && hi === 0)) hi += pad;
+      if (!(cfg.zero && lo === 0)) lo -= pad;
+      const Y = v => yTop + (hi - v) / (hi - lo) * (yBot - yTop), Yc = v => clamp(Y(v), yTop, yBot);
+
+      // grid + ticks
+      for (const t of niceTicks(lo, hi, 3)) {
+        el('line', { x1: padL, x2: W - padR, y1: Y(t), y2: Y(t), class: t === 0 && cfg.zero ? 'zero' : 'gridline' }, svg);
+        const tx = el('text', { x: padL - 6, y: Y(t) + 4, 'text-anchor': 'end', class: 'tick' }, svg); tx.textContent = cfg.yFmt(t);
+      }
+      // shaded episodes
+      for (const b of (cfg.bands || [])) {
+        let i0 = -1, i1 = -1; vis.forEach((r, i) => { if (r.date >= b.from && i0 < 0) i0 = i; if (r.date <= b.to) i1 = i; });
+        if (i0 >= 0 && i1 >= i0) el('rect', { x: padL + i0 * step, y: yTop, width: (i1 - i0 + 1) * step, height: yBot - yTop, class: 'band-ep' }, svg);
+      }
+      // reporting-format break (1 Oct 2025)
+      { const bi = vis.findIndex(r => r.date >= BREAK.date);
+        if (bi > 0 && cfg.breaks !== false) {
+          const bx = padL + bi * step; el('line', { x1: bx, x2: bx, y1: yTop, y2: yBot, class: 'brk' }, svg);
+          if (pi === 0) { const bt = el('text', { x: bx > W - 190 ? bx - 4 : bx + 4, y: yTop + 11, class: 'brktxt', 'text-anchor': bx > W - 190 ? 'end' : 'start' }, svg); bt.textContent = BREAK.label; }
+        } }
+      // reference lines
+      for (const f of (cfg.refs || [])) if (Number.isFinite(f.v) && f.v >= lo && f.v <= hi) {
+        el('line', { x1: padL, x2: W - padR, y1: Y(f.v), y2: Y(f.v), class: 'refline' }, svg);
+        const t = el('text', { x: W - padR - 2, y: Y(f.v) - 4, class: 'reftxt' }, svg); t.textContent = f.label;
+      }
+      // stacked areas
+      const cum = new Array(N).fill(0);
+      for (const s of stk) {
+        const topP = [], botP = [];
+        vis.forEach((r, i) => { const v = Number.isFinite(r[s.key]) ? r[s.key] : 0; botP.push(`${X(i).toFixed(1)},${Yc(cum[i]).toFixed(1)}`); cum[i] += v; topP.push(`${X(i).toFixed(1)},${Yc(cum[i]).toFixed(1)}`); });
+        el('polygon', { points: topP.concat(botP.reverse()).join(' '), style: `fill:${s.color};fill-opacity:.82;stroke:${s.color};stroke-width:1.2` }, svg);
+      }
+      // areas and lines
+      const segments = key => { const out = []; let cur = []; vis.forEach((r, i) => { const v = r[key]; if (Number.isFinite(v)) cur.push([X(i), v]); else if (cur.length) { out.push(cur); cur = []; } }); if (cur.length) out.push(cur); return out; };
+      const base = Yc(cfg.base !== undefined ? cfg.base : (lo <= 0 && hi >= 0 ? 0 : lo));
+      for (const s of cfg.series) {
+        if (s.kind === 'stackarea') continue;
+        if (s.kind === 'bar') {
+          const bwid = step >= 6 ? Math.max(1, step * 0.72) : Math.max(0.6, step * 0.9), z0 = Yc(0);
+          vis.forEach((r, i) => { const v = r[s.key]; if (!Number.isFinite(v)) return; const yv = Yc(v), col = s.fill ? s.fill(r) : (v >= 0 ? 'var(--pos)' : 'var(--neg)'), op = s.alpha ? s.alpha(r) : 1;
+            el('rect', { x: X(i) - bwid / 2, y: Math.min(z0, yv), width: bwid, height: Math.max(1, Math.abs(yv - z0)), style: `fill:${col};opacity:${op}` }, svg); });
+          continue;
+        }
+        for (const seg of segments(s.key)) {
+          const d = seg.map((p, k) => `${k ? 'L' : 'M'}${p[0].toFixed(1)} ${Yc(p[1]).toFixed(1)}`).join('');
+          if (s.kind === 'area') el('path', { d: `${d}L${seg[seg.length - 1][0].toFixed(1)} ${base.toFixed(1)}L${seg[0][0].toFixed(1)} ${base.toFixed(1)}Z`, style: `fill:${s.color};fill-opacity:.16;stroke:none` }, svg);
+          el('path', { d, fill: 'none', style: `stroke:${s.color};stroke-width:${s.kind === 'area' ? 1.8 : 2};stroke-linejoin:round;stroke-linecap:round${s.dash ? ';stroke-dasharray:' + s.dash : ''}` }, svg);
+          if (seg.length === 1) el('circle', { cx: seg[0][0], cy: Yc(seg[0][1]), r: 3, style: `fill:${s.color}` }, svg);
+          if (step >= 9 && !s.dash) for (const p of seg) el('circle', { cx: p[0], cy: Yc(p[1]), r: 2.4, style: `fill:${s.color}` }, svg);
+          if (cfg.robust) for (const p of seg) if (p[1] > hi || p[1] < lo) {
+            const up = p[1] > hi, y = up ? yTop : yBot;
+            el('path', { d: up ? `M${p[0] - 3.5} ${y + 6}L${p[0] + 3.5} ${y + 6}L${p[0]} ${y}Z` : `M${p[0] - 3.5} ${y - 6}L${p[0] + 3.5} ${y - 6}L${p[0]} ${y}Z`, style: `fill:${s.color}` }, svg);
+          }
+        }
+      }
+      // data-quality flags
+      if (cfg.flagKey && opts.showFlags()) vis.forEach((r, i) => { if (r[cfg.flagKey]) el('path', { d: `M${X(i) - 3.5} ${yTop}L${X(i) + 3.5} ${yTop}L${X(i)} ${yTop + 7}Z`, class: 'fl' }, svg); });
+      // hover helpers
+      const hl = el('line', { y1: yTop, y2: yBot, class: 'hline', visibility: 'hidden' }, svg);
+      const dots = cfg.series.filter(s => s.kind !== 'stackarea' && s.kind !== 'bar').map(s => ({ key: s.key, c: el('circle', { r: 4, class: 'hdot', style: `fill:${s.color}`, visibility: 'hidden' }, svg) }));
+      // x labels on the last panel
+      if (last) {
+        const stride = Math.max(1, Math.ceil({ M: 48, W: 68, D: 74 }[st.gran] / step)); let shown = false, ly = null;
+        vis.forEach((r, i) => { if ((N - 1 - i) % stride) return; const t = el('text', { x: X(i), y: H - 8, 'text-anchor': 'middle', class: 'cat' }, svg); t.textContent = catText(r, shown, ly, stride); shown = true; ly = r.date.getFullYear(); });
+      }
+      geo.panels.push({ hl, dots, Yc });
+    });
+  }
+
+  /* ---- hover */
+  const idxAt = cx => { if (!geo) return -1; return Math.floor((cx - panelsEl.getBoundingClientRect().left - geo.padL) / geo.step); };
+  function hideHover() { tipEl.classList.remove('on'); if (geo) for (const p of geo.panels) { p.hl.setAttribute('visibility', 'hidden'); for (const d of p.dots) d.c.setAttribute('visibility', 'hidden'); } }
+  function showHover(i, cx) {
+    if (!geo || i < 0 || i >= geo.N) { hideHover(); return; }
+    const r = geo.vis[i], x = geo.padL + (i + 0.5) * geo.step;
+    for (const p of geo.panels) {
+      p.hl.setAttribute('x1', x); p.hl.setAttribute('x2', x); p.hl.setAttribute('visibility', 'visible');
+      for (const d of p.dots) { const v = r[d.key]; if (Number.isFinite(v)) { d.c.setAttribute('cx', x); d.c.setAttribute('cy', p.Yc(v)); d.c.setAttribute('visibility', 'visible'); } else d.c.setAttribute('visibility', 'hidden'); }
+    }
+    tipEl.innerHTML = opts.tip(r); tipEl.classList.add('on');
+    const wr = panelsEl.getBoundingClientRect(), tw = tipEl.offsetWidth;
+    let lx = cx - wr.left + 16; if (lx + tw > wr.width - 4) lx = cx - wr.left - tw - 16;
+    tipEl.style.left = `${Math.max(4, lx)}px`; tipEl.style.top = '34px';
+  }
+
+  /* ---- navigator strip */
+  function drawNav() {
+    const L = len(), W = Math.max(200, navWrap.clientWidth), H = 52;
+    navSvg.setAttribute('viewBox', `0 0 ${W} ${H}`); navSvg.replaceChildren();
+    if (!L) { navGeo = null; return; }
+    const vals = st.rows.map(opts.navVal), fin = vals.filter(Number.isFinite).sort((a, b) => a - b);
+    if (fin.length) {
+      const lo = fin[Math.floor(fin.length * 0.02)]; let hi = fin[Math.max(0, Math.ceil(fin.length * 0.98) - 1)]; if (hi === lo) hi = lo + 1;
+      const Y = v => H - 6 - (clamp(v, lo, hi) - lo) / (hi - lo) * (H - 12), stp = Math.max(1, Math.floor(L / 500));
+      let d = '', first = true;
+      for (let i = 0; i < L; i += stp) { const v = vals[i]; if (!Number.isFinite(v)) { first = true; continue; } d += `${first ? 'M' : 'L'}${((i + 0.5) / L * W).toFixed(1)} ${Y(v).toFixed(1)}`; first = false; }
+      el('path', { d, class: 'navline2' }, navSvg);
+    }
+    const wx = st.s / L * W, ww = Math.max(6, st.n / L * W);
+    el('rect', { x: wx, y: 1, width: ww, height: H - 2, rx: 4, class: 'navwin' }, navSvg);
+    el('rect', { x: wx - 1.5, y: H / 2 - 9, width: 3, height: 18, rx: 1.5, class: 'navhandle' }, navSvg);
+    el('rect', { x: wx + ww - 1.5, y: H / 2 - 9, width: 3, height: 18, rx: 1.5, class: 'navhandle' }, navSvg);
+    navGeo = { L, W, wx, ww };
+  }
+  function navZone(cx) {
+    if (!navGeo) return null; const r = navWrap.getBoundingClientRect(), x = (cx - r.left) / r.width * navGeo.W, { wx, ww } = navGeo, edge = Math.min(8, ww / 3);
+    if (x >= wx - 6 && x <= wx + edge) return 'L'; if (x >= wx + ww - edge && x <= wx + ww + 6) return 'R'; if (x > wx && x < wx + ww) return 'pan'; return 'jump';
+  }
+  navWrap.addEventListener('pointerdown', e => {
+    if (!navGeo) return; const z = navZone(e.clientX), L = navGeo.L, r = navWrap.getBoundingClientRect(), idx = (e.clientX - r.left) / r.width * L;
+    navDrag = { z, s0: st.s, n0: st.n, off: z === 'pan' ? idx - st.s : st.n / 2 }; navWrap.setPointerCapture(e.pointerId);
+    if (z === 'jump') { st.s = Math.round(idx - st.n / 2); navDrag.z = 'pan'; render(); }
+  });
+  navWrap.addEventListener('pointermove', e => {
+    if (!navGeo) return; const r = navWrap.getBoundingClientRect(), L = navGeo.L, idx = (e.clientX - r.left) / r.width * L;
+    if (!navDrag) { const z = navZone(e.clientX); navWrap.style.cursor = z === 'L' || z === 'R' ? 'ew-resize' : z === 'pan' ? 'grab' : 'pointer'; return; }
+    const end0 = navDrag.s0 + navDrag.n0;
+    if (navDrag.z === 'pan') st.s = Math.round(idx - navDrag.off);
+    else if (navDrag.z === 'L') { const ns = clamp(Math.round(idx), 0, end0 - 3); st.s = ns; st.n = end0 - ns; }
+    else { const ne = clamp(Math.round(idx), navDrag.s0 + 3, L); st.n = ne - navDrag.s0; st.s = navDrag.s0; }
+    render();
+  });
+  navWrap.addEventListener('pointerup', () => { navDrag = null; });
+  navWrap.addEventListener('pointercancel', () => { navDrag = null; });
+
+  /* ---- chart interaction */
+  panelsEl.addEventListener('pointerdown', e => { if (e.button !== 0 || !geo) return; drag = { x: e.clientX, s: st.s, moved: false }; panelsEl.setPointerCapture(e.pointerId); });
+  panelsEl.addEventListener('pointermove', e => {
+    if (!geo) return;
+    if (drag) {
+      const dx = e.clientX - drag.x;
+      if (Math.abs(dx) > 4) { drag.moved = true; panelsEl.classList.add('dragging'); hideHover(); }
+      if (drag.moved) { const ns = drag.s - Math.round(dx / geo.step); if (ns !== st.s) { st.s = ns; render(); } }
+    } else showHover(idxAt(e.clientX), e.clientX);
+  });
+  const endDrag = () => { drag = null; panelsEl.classList.remove('dragging'); };
+  panelsEl.addEventListener('pointerup', endDrag); panelsEl.addEventListener('pointercancel', endDrag);
+  panelsEl.addEventListener('pointerleave', () => { if (!drag) hideHover(); });
+  panelsEl.addEventListener('wheel', e => {
+    if (!geo) return; e.preventDefault();
+    if (e.ctrlKey || e.metaKey) { zoomBy(e.deltaY > 0 ? 1.25 : 0.8, idxAt(e.clientX)); return; }
+    const d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY; scrollBy(Math.sign(d) * Math.max(1, Math.round(st.n / 14)));
+  }, { passive: false });
+  panelsEl.addEventListener('keydown', e => {
+    const big = Math.max(1, Math.floor(st.n / 2));
+    if (e.key === 'ArrowLeft') scrollBy(e.shiftKey ? -big : -1); else if (e.key === 'ArrowRight') scrollBy(e.shiftKey ? big : 1);
+    else if (e.key === 'PageUp') scrollBy(-big); else if (e.key === 'PageDown') scrollBy(big);
+    else if (e.key === 'Home') { st.s = 0; render(); } else if (e.key === 'End') { st.s = len(); render(); }
+    else if (e.key === '+' || e.key === '=') zoomBy(0.8); else if (e.key === '-' || e.key === '_') zoomBy(1.25); else return;
+    e.preventDefault();
+  });
+  function scrollBy(k) { st.s += k; render(); }
+  function zoomBy(f, anchor) {
+    const L = len(), oldN = st.n, a = Number.isFinite(anchor) && anchor >= 0 ? clamp(anchor, 0, oldN - 1) : oldN / 2, frac = a / oldN, abs = st.s + a;
+    st.n = clamp(Math.round(oldN * f), Math.min(3, L), L); if (st.n === oldN && f !== 1) st.n = clamp(oldN + (f > 1 ? 1 : -1), Math.min(3, L), L);
+    st.s = Math.round(abs - frac * st.n); render();
+  }
+  function setN(n) { const L = len(), end = st.s + st.n; st.n = clamp(n, Math.min(3, L), L); st.s = end >= L ? L - st.n : end - st.n; render(); }
+  q('.tsv-zout').addEventListener('click', () => zoomBy(1.5)); q('.tsv-zin').addEventListener('click', () => zoomBy(1 / 1.5));
+  q('.tsv-bs').addEventListener('click', () => { st.s = 0; render(); }); q('.tsv-be').addEventListener('click', () => { st.s = len(); render(); });
+  q('.tsv-bb').addEventListener('click', () => scrollBy(-Math.max(1, Math.floor(st.n / 2)))); q('.tsv-bf').addEventListener('click', () => scrollBy(Math.max(1, Math.floor(st.n / 2))));
+
+  /* ---- text + controls */
+  function syncUI() {
+    const L = len(), vis = st.rows.slice(st.s, st.s + st.n);
+    zoomEl.replaceChildren();
+    for (const m of [3, 6, 12, 24, 36]) {
+      const p = Math.max(3, Math.round(m / 12 * st.perYear)); if (p >= L) continue;
+      const b = document.createElement('button'); b.type = 'button'; b.textContent = m >= 12 ? `${m / 12}y` : `${m}m`; b.title = `${p} ${GRAN_NOUN[st.gran]} on screen`;
+      b.setAttribute('aria-pressed', st.n === p); b.addEventListener('click', () => setN(p)); zoomEl.appendChild(b);
+    }
+    const ab = document.createElement('button'); ab.type = 'button'; ab.textContent = 'All'; ab.setAttribute('aria-pressed', st.n === L); ab.addEventListener('click', () => setN(L)); zoomEl.appendChild(ab);
+    q('.tsv-zout').disabled = st.n >= L; q('.tsv-zin').disabled = st.n <= Math.min(3, L);
+    q('.tsv-bs').disabled = q('.tsv-bb').disabled = st.s <= 0; q('.tsv-be').disabled = q('.tsv-bf').disabled = st.s + st.n >= L;
+    if (vis.length) {
+      const atEnd = st.s + st.n >= L, noun = GRAN_NOUN[st.gran];
+      q('.tsv-sub').textContent = `${opts.title()} · ${atEnd ? `last ${vis.length} ${noun}` : `${fmtDate(vis[0].from)} to ${fmtDate(vis.at(-1).to)}`}`;
+      q('.tsv-range').textContent = `${fmtDate(vis[0].from)} → ${fmtDate(vis.at(-1).to)} · showing ${vis.length} of ${L} ${noun}`;
+    } else { q('.tsv-sub').textContent = opts.title(); q('.tsv-range').textContent = ''; }
+  }
+  function render() {
+    clampWin(); if (!mount.offsetParent) return;       // hidden tab: draw when it is shown
+    syncUI(); drawPanels(); drawNav(); lastW = panelsEl.clientWidth;
+  }
+  new ResizeObserver(() => { if (mount.offsetParent && panelsEl.clientWidth !== lastW) render(); }).observe(panelsEl);
+
+  /* ---- public */
+  function setRows(rows, o = {}) {
+    const old = st.rows, L0 = old.length, atEnd = !L0 || st.s + st.n >= L0;
+    const c = old[clamp(st.s + Math.floor(st.n / 2), 0, Math.max(0, L0 - 1))];
+    st.rows = rows; if (o.gran) { st.gran = o.gran; st.perYear = PER_YEAR[o.gran]; }
+    if (o.reset) st.n = Math.max(3, Math.round(DEF_MONTHS[st.gran] / 12 * st.perYear));
+    clampWin();
+    if (o.reset || atEnd) st.s = Math.max(0, rows.length - st.n);
+    else if (c) { let i = rows.findIndex(r => r.date >= c.date); if (i < 0) i = rows.length - 1; st.s = clamp(i - Math.floor(st.n / 2), 0, Math.max(0, rows.length - st.n)); }
+    render();
+  }
+  function focusDates(from, to, minBars) {
+    const rows = st.rows; if (!rows.length) return;
+    let i0 = rows.findIndex(r => r.date >= from); if (i0 < 0) i0 = rows.length - 1;
+    let i1 = -1; rows.forEach((r, i) => { if (r.date <= to) i1 = i; }); if (i1 < i0) i1 = i0;
+    const pad = Math.max(5, Math.round((i1 - i0 + 1) * 0.12));
+    const span = i1 - i0 + 1; st.n = Math.min(rows.length, Math.max(minBars || 0, span + 2 * pad)); st.s = i0 - Math.floor((st.n - span) / 2); render();
+  }
+  return { setRows, render, focusDates, st };
+}
+
+const TABS = { turn: { built: false, dirty: true }, share: { built: false, dirty: true }, dd: { built: false, dirty: true }, season: { built: false, dirty: true }, rec: { built: false, dirty: true }, health: { built: false, dirty: true } };
+const flagsOn = () => $('#flagChk').checked;
+
+/* ================================================================== tab: turnover & holding period */
+const TURN = { ex: 'COMBINED', g: 'M' };
+
+function turnRows(g, ex) {
+  const base = exRows(g, ex), out = [];
+  const mk = (r, f, l, avg, days, flag, ok) => {
+    const rf = ok && avg > 0 ? f / days / avg * 100 : NaN, rl = ok && avg > 0 ? l / days / avg * 100 : NaN;
+    return { key: r.key, date: r.date, from: r.from, to: r.to, partial: r.partial, flag, avg, days, fresh: f, liq: l, rateFresh: rf, rateLiq: rl, hold: rl > 0 ? 100 / rl : NaN };
+  };
+  if (g === 'D') {
+    const WN = 20;
+    base.forEach((r, i) => {
+      if (i < WN - 1) { out.push(mk(r, NaN, NaN, NaN, WN, false, false)); return; }
+      let f = 0, l = 0, b = 0, fl = false;
+      for (let j = i - WN + 1; j <= i; j++) { const x = base[j]; f += x.fresh || 0; l += x.liq || 0; b += (x.bookStart + x.bookEnd) / 2; fl = fl || x.outlier || x.cov < 0.8; }
+      out.push(mk(r, f, l, b / WN, WN, fl, true));
+    });
+  } else base.forEach(r => out.push(mk(r, r.fresh, r.liq, (r.bookStart + r.bookEnd) / 2, r.days, r.outlier || r.cov < 0.8, r.days > 0)));
+  return out;
+}
+
+function buildTurn() {
+  const root = $('#tab-turn');
+  root.innerHTML = `
+    <p class="blurb">How quickly leveraged positions are closed. The implied holding period is the average book divided by what is liquidated each trading day. A shorter period means money is turning over faster.</p>
+    <div class="toolbar tabbar">
+      <div class="grp"><label class="lbl">Exchange</label><div class="seg small" id="turnEx"><button data-e="COMBINED">Combined</button><button data-e="NSE">NSE</button><button data-e="BSE">BSE</button></div></div>
+      <div class="grp"><label class="lbl">Granularity</label><div class="seg small" id="turnG"><button data-g="D">Daily (20-day rolling)</button><button data-g="W">Weekly</button><button data-g="M">Monthly</button></div></div>
+    </div>
+    <section class="stats" id="turnCards"></section>
+    <section class="card tabcard"><div id="turnView"></div>
+      <div class="qnote" id="turnNote"></div></section>
+    <details class="card how"><summary>How this is calculated</summary><div>
+      <p><b>Implied holding period</b> = average book ÷ liquidations per trading day, where the average book is (start + end) ÷ 2. It is the time the book would take to turn over at the current rate of liquidation. Weekly and monthly values use the trading days in that period; the daily view uses a rolling 20-trading-day window.</p>
+      <p><b>Fresh and liquidated rates</b> are each expressed as a percentage of the average book per trading day, so weeks and months are comparable. The gap between the two lines is the net build or unwind.</p>
+      <p>This is an estimate, not a measured holding time. Liquidations include voluntary exits, margin calls and expiry-related squaring-off, and a fast-growing book makes real holding periods a little shorter than the formula suggests. Trading days are about 1.45 calendar days each, so 30 trading days is roughly 6 weeks.</p>
+      <p>▲ marks a value beyond the chart scale; the tooltip has the real figure. Periods in 2017–18 often lack fresh or liquidated figures and can show extreme values. The dashed amber line marks 1 Oct 2025, when the revised daily reporting format began; gross fresh and liquidated amounts are not comparable across it, although net flow and the book are far less affected.</p></div></details>`;
+  const v = TABS.turn.view = makeTSView($('#turnView'), {
+    title: () => `implied holding period · ${GRAN[TURN.g].toLowerCase()}${TURN.g === 'D' ? ' (20-day rolling)' : ''} · ${TURN.ex.toLowerCase()}`,
+    showFlags: flagsOn, navVal: r => r.hold,
+    panels: () => [
+      { title: 'Implied holding period (trading days)', height: 220, series: [{ key: 'hold', kind: 'area', color: 'var(--book)' }], robust: true, flagKey: 'flag', yFmt: x => x.toFixed(0) },
+      { title: 'Fresh and liquidated, % of book per trading day', height: 180, series: [{ key: 'rateFresh', kind: 'line', color: 'var(--pos)', label: 'Fresh exposure' }, { key: 'rateLiq', kind: 'line', color: 'var(--neg)', label: 'Liquidated' }], robust: true, zero: true, yFmt: x => x.toFixed(1) + '%' },
+    ],
+    tip: r => {
+      const head = TURN.g === 'M' ? monLabel(r.from) : TURN.g === 'W' ? `Week ending ${fmtDate(r.to)}` : `${fmtDate(r.date)} (20-day window)`;
+      const notes = []; if (r.partial) notes.push('Period not finished yet.'); if (r.flag && flagsOn()) notes.push('Data quality: a one-day jump above 20% or missing fresh/liquidated figures in this period.');
+      const h = Number.isFinite(r.hold);
+      return `<div class="t">${head}</div>
+        <div class="r"><span>Implied holding period</span><b>${h ? `${r.hold.toFixed(1)} trading days` : '–'}</b></div>
+        <div class="r"><span>About</span><b>${h ? `${(r.hold / 5).toFixed(1)} weeks` : '–'}</b></div>
+        <div class="r"><span>Liquidated per day</span><b>${fmtPct(r.rateLiq)} of book</b></div>
+        <div class="r"><span>Fresh per day</span><b>${fmtPct(r.rateFresh)} of book</b></div>
+        <div class="r"><span>Average book</span><b>${fmtKCr(r.avg)}</b></div>
+        ${notes.length ? `<div class="note">${notes.join(' ')}</div>` : ''}`;
+    },
+  });
+  bindSeg($('#turnEx'), 'e', () => TURN.ex, x => { TURN.ex = x; refreshTurn(false); });
+  bindSeg($('#turnG'), 'g', () => TURN.g, x => { TURN.g = x; refreshTurn(true); });
+  for (const b of $('#turnG').querySelectorAll('button')) b.disabled = !HAS[b.dataset.g];
+}
+
+function refreshTurn(reset) {
+  const t = TABS.turn;
+  if (!HAS[TURN.g]) TURN.g = HAS.M ? 'M' : HAS.W ? 'W' : 'D';
+  for (const b of $('#turnG').querySelectorAll('button')) { b.disabled = !HAS[b.dataset.g]; b.setAttribute('aria-pressed', b.dataset.g === TURN.g); }
+  const rows = turnRows(TURN.g, TURN.ex);
+  t.median = medianOf(rows.filter(r => !r.flag && r.date >= new Date(2019, 0, 1)).map(r => r.hold));
+  t.view.setRows(rows, { gran: TURN.g, reset });
+
+  // summary cards come from monthly figures when available
+  const cg = HAS.M ? 'M' : HAS.W ? 'W' : 'D', all = turnRows(cg, TURN.ex).filter(r => !r.partial && Number.isFinite(r.hold) && !(cg === 'D' && r.flag));
+  const box = $('#turnCards');
+  if (!all.length) { box.replaceChildren(); return; }
+  const lab = r => cg === 'M' ? monLabel(r.from) : `${cg === 'W' ? 'week ending ' : ''}${fmtDate(r.to)}`;
+  const per = cg === 'M' ? 12 : cg === 'W' ? 52 : 250, last = all.at(-1), win = all.slice(-per);
+  const avg = meanOf(win.map(r => r.hold)), mn = win.reduce((a, r) => r.hold < a.hold ? r : a), mx = win.reduce((a, r) => r.hold > a.hold ? r : a);
+  const target = new Date(last.date); target.setFullYear(target.getFullYear() - 1);
+  const ya = [...all].reverse().find(r => r.date <= target), diff = last.hold - avg;
+  renderCards(box, [
+    [`Latest (${lab(last)})`, `${last.hold.toFixed(1)} days`, `${Math.abs(diff).toFixed(1)} days ${diff < 0 ? 'shorter' : 'longer'} than the 12-month average`, ''],
+    ['12-month average', `${avg.toFixed(1)} days`, `about ${(avg / 5).toFixed(1)} weeks`, ''],
+    ['Shortest in 12 months', `${mn.hold.toFixed(1)} days`, lab(mn), ''],
+    ['Longest in 12 months', `${mx.hold.toFixed(1)} days`, lab(mx), ''],
+    ['A year earlier', ya ? `${ya.hold.toFixed(1)} days` : '–', ya ? (ya.date < BREAK.date ? `${lab(ya)} · not comparable, format changed` : lab(ya)) : 'not enough history', ''],
+  ]);
+  $('#turnNote').innerHTML = '<b>Not comparable across 1 Oct 2025.</b> From that trade date the exchanges’ daily MTF files use a revised reporting format. In this data, reported fresh and liquidated amounts roughly halve on both exchanges that day while the book carries on smoothly, so the jump in the holding period is a reporting effect, not a change in behaviour. Compare values only on the same side of the dashed line.' + (TURN.ex === 'BSE' ? ' BSE data starts in Nov 2018 and also has a jump in Mar 2024.' : '');
+}
+
+/* ================================================================== tab: NSE / BSE share */
+const SHARE = { g: 'M' };
+
+function shareRows(g) {
+  const C = exRows(g, 'COMBINED'), N = new Map(exRows(g, 'NSE').map(r => [r.key, r])), B = new Map(exRows(g, 'BSE').map(r => [r.key, r]));
+  let ln = null, lb = null; const rows = [];
+  for (const c of C) {
+    const nr = N.get(c.key), br = B.get(c.key), n = nr || ln, b = br || lb; ln = n; lb = b;
+    const nb = n ? n.bookEnd : 0, bb = b ? b.bookEnd : 0;
+    rows.push({ key: c.key, date: c.date, from: c.from, to: c.to, partial: c.partial, nse: nb, bse: bb, total: nb + bb,
+      shareBook: bb > 0 && nb + bb > 0 ? bb / (nb + bb) * 100 : NaN, nf: nr ? nr.fresh || 0 : 0, bf: br ? br.fresh || 0 : 0,
+      flag: !!((br && br.outlier) || (nr && nr.outlier)) });
+  }
+  const WN = g === 'D' ? 20 : g === 'W' ? 4 : 1;
+  rows.forEach((r, i) => {
+    if (i < WN - 1) { r.shareFresh = NaN; return; }
+    let nf = 0, bf = 0; for (let j = i - WN + 1; j <= i; j++) { nf += rows[j].nf; bf += rows[j].bf; }
+    r.shareFresh = bf > 0 && nf + bf > 0 ? bf / (nf + bf) * 100 : NaN;
+  });
+  return rows;
+}
+
+function buildShare() {
+  const root = $('#tab-share');
+  root.innerHTML = `
+    <p class="blurb">How the leveraged book splits between the two exchanges, and where new leverage is being created. BSE data starts on 1 Nov 2018, so earlier figures are NSE only.</p>
+    <div class="toolbar tabbar">
+      <div class="grp"><label class="lbl">Granularity</label><div class="seg small" id="shareG"><button data-g="D">Daily</button><button data-g="W">Weekly</button><button data-g="M">Monthly</button></div></div>
+    </div>
+    <section class="stats" id="shareCards"></section>
+    <section class="card tabcard"><div id="shareView"></div><div class="qnote" id="shareNote"></div></section>
+    <details class="card how"><summary>How this is calculated</summary><div>
+      <p><b>Share of book</b> = BSE outstanding ÷ (NSE + BSE outstanding), using each exchange's end-of-period balance. If an exchange has no row for a period, its last reported balance is carried forward.</p>
+      <p><b>Share of fresh exposure</b> = BSE fresh exposure ÷ total fresh exposure. It shows where new leverage is going, as opposed to where the stock of leverage sits. Daily uses a 20-day rolling sum and weekly a 4-week rolling sum, because single days and weeks are noisy. Monthly is not smoothed.</p>
+      <p>The exchanges report differently, and BSE's series has one-day jumps (for example in Mar 2024 and Oct 2025) that look like reporting or definition changes rather than real flows. They are marked ⚠. Treat share changes around those dates with caution.</p></div></details>`;
+  TABS.share.view = makeTSView($('#shareView'), {
+    title: () => `nse and bse share · ${GRAN[SHARE.g].toLowerCase()}`, showFlags: flagsOn, navVal: r => r.shareBook,
+    panels: () => [
+      { title: 'Outstanding book by exchange (₹ crore)', height: 210, series: [{ key: 'nse', kind: 'stackarea', color: 'var(--c-nse)', label: 'NSE' }, { key: 'bse', kind: 'stackarea', color: 'var(--c-bse)', label: 'BSE' }], zero: true, flagKey: 'flag', yFmt: v => Math.abs(v) >= 1000 ? `${+(v / 1000).toFixed(0)}K` : `${v}` },
+      { title: 'BSE share (%)', height: 170, series: [{ key: 'shareBook', kind: 'line', color: 'var(--c-bse)', label: 'Share of book' }, { key: 'shareFresh', kind: 'line', color: 'var(--ink-3)', dash: '5 4', label: `Share of fresh exposure${SHARE.g === 'D' ? ' (20-day)' : SHARE.g === 'W' ? ' (4-week)' : ''}` }], zero: true, yFmt: v => `${v.toFixed(0)}%` },
+    ],
+    tip: r => {
+      const head = SHARE.g === 'M' ? monLabel(r.from) : SHARE.g === 'W' ? `Week ending ${fmtDate(r.to)}` : fmtDate(r.date);
+      const notes = []; if (r.partial) notes.push('Period not finished yet.'); if (r.flag && flagsOn()) notes.push('One-day jump above 20% in an exchange book, likely a reporting change.'); if (!(r.bse > 0)) notes.push('No BSE data for this date; the book shown is NSE only.');
+      return `<div class="t">${head}</div>
+        <div class="r"><span>NSE book</span><b>${fmtKCr(r.nse)}</b></div><div class="r"><span>BSE book</span><b>${fmtKCr(r.bse)}</b></div>
+        <div class="r"><span>BSE share of book</span><b>${Number.isFinite(r.shareBook) ? r.shareBook.toFixed(2) + '%' : '–'}</b></div>
+        <div class="r"><span>BSE share of fresh exposure</span><b>${Number.isFinite(r.shareFresh) ? r.shareFresh.toFixed(2) + '%' : '–'}</b></div>
+        ${notes.length ? `<div class="note">${notes.join(' ')}</div>` : ''}`;
+    },
+  });
+  bindSeg($('#shareG'), 'g', () => SHARE.g, x => { SHARE.g = x; refreshShare(true); });
+}
+
+function refreshShare(reset) {
+  const t = TABS.share;
+  if (!HAS[SHARE.g]) SHARE.g = HAS.M ? 'M' : HAS.W ? 'W' : 'D';
+  for (const b of $('#shareG').querySelectorAll('button')) { b.disabled = !HAS[b.dataset.g]; b.setAttribute('aria-pressed', b.dataset.g === SHARE.g); }
+  t.view.setRows(shareRows(SHARE.g), { gran: SHARE.g, reset });
+
+  const cg = HAS.M ? 'M' : HAS.W ? 'W' : 'D', rows = shareRows(cg), box = $('#shareCards'), lastRow = rows.filter(r => Number.isFinite(r.shareBook)).at(-1);
+  if (!lastRow) { box.replaceChildren(); return; }
+  const target = new Date(lastRow.date); target.setFullYear(target.getFullYear() - 1);
+  const ya = [...rows].reverse().find(r => r.date <= target && Number.isFinite(r.shareBook));
+  const peak = rows.filter(r => Number.isFinite(r.shareBook) && r.date >= new Date(2019, 0, 1)).reduce((a, r) => r.shareBook > a.shareBook ? r : a);
+  const l3 = cg === 'M' ? rows.slice(-3) : rows.slice(-(cg === 'W' ? 13 : 63)), nf = l3.reduce((a, r) => a + r.nf, 0), bf = l3.reduce((a, r) => a + r.bf, 0);
+  const dpp = ya ? lastRow.shareBook - ya.shareBook : NaN;
+  renderCards(box, [
+    ['BSE share of book', `${lastRow.shareBook.toFixed(2)}%`, `as of ${fmtDate(lastRow.date)}`, ''],
+    ['Change over 12 months', ya ? `${sgn(dpp)}${Math.abs(dpp).toFixed(2)} pts` : '–', ya ? `from ${ya.shareBook.toFixed(2)}% a year earlier` : 'not enough history', Number.isFinite(dpp) ? (dpp >= 0 ? 'pos' : 'neg') : ''],
+    ['Peak BSE share since 2019', `${peak.shareBook.toFixed(2)}%`, cg === 'M' ? monLabel(peak.from) : fmtDate(peak.date), ''],
+    ['NSE book', fmtKCr(lastRow.nse), `${(100 - lastRow.shareBook).toFixed(1)}% of total`, ''],
+    ['BSE book', fmtKCr(lastRow.bse), `${lastRow.shareBook.toFixed(1)}% of total`, ''],
+    ['BSE share of new leverage', bf + nf > 0 ? `${(bf / (bf + nf) * 100).toFixed(1)}%` : '–', `fresh exposure, last ${cg === 'M' ? '3 months' : cg === 'W' ? '13 weeks' : '63 days'}`, ''],
+  ]);
+  $('#shareNote').innerHTML = '<b>1 Oct 2025:</b> the revised reporting format starts, and the reported books step in one day (NSE up about ₹7.0 K Cr, BSE down about ₹1.8 K Cr). The drop in BSE’s share at that date reflects this change, not investors leaving BSE.' + (flagsOn() ? ' <b>⚠</b> marks one-day jumps above 20% in an exchange book (for example BSE in Mar 2024 and Oct 2025).' : '');
+}
+
+/* ================================================================== tab: book drawdown */
+const DD = { ex: 'COMBINED', start: '2019-01-01', min: 2, sel: -1, rows: [], eps: [] };
+
+function ddBuild() {
+  const src = HAS.D ? 'D' : HAS.W ? 'W' : 'M', from = DD.start === 'all' ? new Date(1990, 0, 1) : pd(DD.start);
+  DD.src = src; let peak = -Infinity, peakDate = null;
+  DD.rows = exRows(src, DD.ex).filter(r => r.date >= from && Number.isFinite(r.bookEnd)).map(r => {
+    if (r.bookEnd >= peak) { peak = r.bookEnd; peakDate = r.date; }
+    return { key: r.key, date: r.date, from: r.from, to: r.to, partial: r.partial, flag: r.outlier, book: r.bookEnd, peak, peakDate, dd: (r.bookEnd / peak - 1) * 100, ddCr: r.bookEnd - peak, since: daysBetween(peakDate, r.date) };
+  });
+  // episodes: peak -> trough -> recovery
+  const rows = DD.rows, eps = []; let peakIdx = 0, cur = null;
+  rows.forEach((r, i) => {
+    if (r.dd >= 0) { if (cur) { cur.recIdx = i; eps.push(cur); cur = null; } peakIdx = i; }
+    else { if (!cur) cur = { peakIdx, troughIdx: i, depth: r.dd }; if (r.dd < cur.depth) { cur.depth = r.dd; cur.troughIdx = i; } }
+  });
+  if (cur) { cur.recIdx = null; eps.push(cur); }
+  DD.all = eps.map(e => {
+    const p = rows[e.peakIdx], t = rows[e.troughIdx], rc = e.recIdx === null ? null : rows[e.recIdx], endDate = rc ? rc.date : rows.at(-1).date;
+    return { peakDate: p.date, peakVal: p.book, troughDate: t.date, troughVal: t.book, recDate: rc ? rc.date : null, pct: e.depth, cr: t.book - p.book,
+      toTrough: daysBetween(p.date, t.date), toRec: rc ? daysBetween(t.date, rc.date) : null, total: daysBetween(p.date, endDate), ongoing: !rc };
+  });
+  DD.eps = DD.all.filter(e => Math.abs(e.pct) >= DD.min).sort((a, b) => a.pct - b.pct).slice(0, 10);
+  if (DD.sel >= DD.eps.length) DD.sel = -1;
+}
+
+function buildDD() {
+  const root = $('#tab-dd');
+  root.innerHTML = `
+    <p class="blurb">How far the book falls from its previous record, how long it stays below it, and how long it takes to recover. Drawdown = book ÷ highest book so far − 1.</p>
+    <div class="toolbar tabbar">
+      <div class="grp"><label class="lbl">Exchange</label><div class="seg small" id="ddEx"><button data-e="COMBINED">Combined</button><button data-e="NSE">NSE</button><button data-e="BSE">BSE</button></div></div>
+      <div class="grp"><label class="lbl" for="ddStart">History from</label><select id="ddStart"><option value="2019-01-01">Jan 2019 (cleaner data)</option><option value="2018-11-01">Nov 2018 (BSE starts)</option><option value="all">Full history (2017 onward)</option></select></div>
+      <div class="grp"><label class="lbl" for="ddMin">List falls of at least</label><select id="ddMin"><option value="1">1%</option><option value="2" selected>2%</option><option value="3">3%</option><option value="5">5%</option><option value="10">10%</option></select></div>
+    </div>
+    <section class="stats" id="ddCards"></section>
+    <section class="card tabcard"><div id="ddView"></div><div class="qnote" id="ddNote"></div></section>
+    <section class="card tabcard"><div style="font-weight:700;margin-bottom:6px">Largest drawdowns</div>
+      <div class="hint" style="color:var(--ink-3);font-size:12.5px;margin-bottom:8px">Click a row to shade it on the chart and scroll to it.</div>
+      <div class="tblwrap"><table class="ep" id="ddTable"></table></div></section>
+    <details class="card how"><summary>How this is calculated</summary><div>
+      <p>For every day the running peak is the highest book up to that day. <b>Drawdown</b> is how far the book is below that peak, in % and in ₹ crore. An <b>episode</b> starts the first day the book drops below its peak and ends the day it gets back to that peak. <b>Depth</b> is the lowest point in the episode. The table ranks episodes by depth.</p>
+      <p>The book here is the exchange-reported outstanding exposure, and it can fall because positions are closed, not only because of margin calls. Use the net flow tab to see how much of a fall was liquidation versus slower buying.</p>
+      <p>Early data (2017–18) has large reporting breaks, so the default starts in Jan 2019. One-day jumps in BSE's series (for example Mar 2024 and Oct 2025) can create small false drawdowns in the combined book; they are marked ⚠.</p></div></details>`;
+  TABS.dd.view = makeTSView($('#ddView'), {
+    title: () => `book drawdown · ${DD.src === 'D' ? 'daily' : DD.src === 'W' ? 'weekly' : 'monthly'} · ${DD.ex.toLowerCase()}`, showFlags: flagsOn, navVal: r => r.dd,
+    panels: () => {
+      const e = DD.sel >= 0 ? DD.eps[DD.sel] : null, bands = e ? [{ from: e.peakDate, to: e.recDate || DD.rows.at(-1).date }] : [];
+      return [
+        { title: 'Book and running peak (₹ crore)', height: 210, series: [{ key: 'book', kind: 'line', color: 'var(--book)', label: 'Book' }, { key: 'peak', kind: 'line', color: 'var(--ink-3)', dash: '5 4', label: 'Running peak' }], flagKey: 'flag', bands, yFmt: v => Math.abs(v) >= 1000 ? `${+(v / 1000).toFixed(0)}K` : `${v}` },
+        { title: 'Drawdown from peak (%)', height: 170, series: [{ key: 'dd', kind: 'area', color: 'var(--neg)', label: 'Drawdown' }], zero: true, bands, yFmt: v => `${v.toFixed(0)}%` },
+      ];
+    },
+    tip: r => {
+      const head = r.from.getTime() === r.to.getTime() ? fmtDate(r.date) : `${DD.src === 'W' ? 'Week ending ' : ''}${fmtDate(r.to)}`;
+      const notes = []; if (r.flag && flagsOn()) notes.push('A one-day jump above 20% was reported on or near this date. It may be a reporting change.');
+      return `<div class="t">${head}</div>
+        <div class="r"><span>Book</span><b>${fmtKCr(r.book)}</b></div><div class="r"><span>Highest so far</span><b>${fmtKCr(r.peak)} (${fmtDate(r.peakDate)})</b></div>
+        <div class="r"><span>Drawdown</span><b class="${r.dd < 0 ? 'neg' : 'pos'}">${r.dd === 0 ? 'At record high' : `${r.dd.toFixed(2)}% (${fmtKCr(r.ddCr)})`}</b></div>
+        <div class="r"><span>Days since peak</span><b>${r.since}</b></div>${notes.length ? `<div class="note">${notes.join(' ')}</div>` : ''}`;
+    },
+  });
+  bindSeg($('#ddEx'), 'e', () => DD.ex, x => { DD.ex = x; DD.sel = -1; refreshDD(true); });
+  $('#ddStart').addEventListener('change', e => { DD.start = e.target.value; DD.sel = -1; refreshDD(true); });
+  $('#ddMin').addEventListener('change', e => { DD.min = +e.target.value; DD.sel = -1; refreshDD(false); });
+  $('#ddTable').addEventListener('click', e => {
+    const tr = e.target.closest('tr[data-i]'); if (!tr) return; const i = +tr.dataset.i; DD.sel = DD.sel === i ? -1 : i;
+    drawDDTable(); const ep = DD.eps[i]; if (DD.sel >= 0) TABS.dd.view.focusDates(ep.peakDate, ep.recDate || DD.rows.at(-1).date); else TABS.dd.view.render();
+  });
+}
+
+function drawDDTable() {
+  const f = v => Math.abs(v).toLocaleString('en-IN', { maximumFractionDigits: 0 }), d = x => x ? fmtDate(x) : '–';
+  let h = '<thead><tr><th>Peak</th><th>Lowest point</th><th>Recovered</th><th>Fall</th><th>Fall (₹ Cr)</th><th>Peak to low (days)</th><th>Low to recovery (days)</th></tr></thead><tbody>';
+  if (!DD.eps.length) h += '<tr><td colspan="7" style="text-align:center;color:var(--ink-3)">No falls of this size in the selected period.</td></tr>';
+  DD.eps.forEach((e, i) => { h += `<tr class="click ${i === DD.sel ? 'sel' : ''}" data-i="${i}"><td>${d(e.peakDate)}</td><td>${d(e.troughDate)}</td><td>${e.ongoing ? 'not yet' : d(e.recDate)}</td><td class="neg">${e.pct.toFixed(2)}%</td><td>−${f(e.cr)}</td><td>${e.toTrough}</td><td>${e.toRec === null ? 'ongoing' : e.toRec}</td></tr>`; });
+  $('#ddTable').innerHTML = h + '</tbody>';
+}
+
+function refreshDD(reset) {
+  const t = TABS.dd; ddBuild(); t.view.setRows(DD.rows, { gran: DD.src, reset }); drawDDTable();
+  const rows = DD.rows, box = $('#ddCards'); if (!rows.length) { box.replaceChildren(); return; }
+  const last = rows.at(-1), worst = rows.reduce((a, r) => r.dd < a.dd ? r : a), rec = DD.all.filter(e => !e.ongoing && Math.abs(e.pct) >= DD.min), longest = DD.all.filter(e => Math.abs(e.pct) >= DD.min).sort((a, b) => b.total - a.total)[0];
+  renderCards(box, [
+    ['Current drawdown', last.dd === 0 ? '0.00%' : `${last.dd.toFixed(2)}%`, last.dd === 0 ? `at a record high (${fmtDate(last.date)})` : `${fmtKCr(last.ddCr)} below the peak, ${last.since} days ago`, last.dd < 0 ? 'neg' : 'pos'],
+    ['Record book', fmtKCr(last.peak), `set on ${fmtDate(last.peakDate)}`, ''],
+    ['Deepest fall', `${worst.dd.toFixed(2)}%`, `low on ${fmtDate(worst.date)}`, worst.dd < 0 ? 'neg' : ''],
+    ['Longest time below a peak', longest ? `${longest.total} days` : '–', longest ? `${fmtDate(longest.peakDate)} to ${longest.recDate ? fmtDate(longest.recDate) : 'now'}` : `no falls of ${DD.min}% or more`, ''],
+    ['Median time to recover', rec.length ? `${medianOf(rec.map(e => e.toRec)).toFixed(0)} days` : '–', rec.length ? `from the low, ${rec.length} recovered falls of ${DD.min}%+` : 'no recovered falls of this size', ''],
+  ]);
+  $('#ddNote').innerHTML = 'The dashed amber line marks 1 Oct 2025, when the revised reporting format began. The reported book steps up by about ₹5 K Cr in one day (NSE up about ₹7.0 K Cr, BSE down about ₹1.8 K Cr), which is a reporting effect, so treat that day as a break rather than a real build. ' + (DD.src !== 'D' ? `Daily data was not found, so this uses ${DD.src === 'W' ? 'weekly' : 'monthly'} closes and understates intra-period falls. ` : '') + (DD.start === 'all' ? '<b>Full history includes known reporting breaks from 2017–18, which create false peaks and falls.</b>' : '');
+}
+
+/* ================================================================== shared helpers for the three newer tabs */
+let META = null;
+const sameDay = (a, b) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
+const isBreakDay = r => sameDay(r.date, BREAK.date);
+const flaggedRow = r => !!(r.outlier || r.cov < 0.8 || (r.from <= BREAK.date && BREAK.date <= r.to));
+const FROM_OPTS = '<option value="2019">Jan 2019 onward (cleaner data)</option><option value="5y">Last 5 years</option><option value="3y">Last 3 years</option><option value="1y">Last 12 months</option><option value="all">Full history (2017 onward)</option>';
+function fromDate(v, latest) {
+  if (v === 'all') return new Date(1990, 0, 1);
+  if (v === '2019') return new Date(2019, 0, 1);
+  const d = new Date(latest); d.setFullYear(d.getFullYear() - ({ '1y': 1, '3y': 3, '5y': 5 }[v] || 1)); return d;
+}
+const bdaysBetween = (a, b) => { let n = 0; const d = new Date(a), e = new Date(b); d.setHours(0, 0, 0, 0); e.setHours(0, 0, 0, 0); while (d < e) { d.setDate(d.getDate() + 1); const w = d.getDay(); if (w !== 0 && w !== 6) n++; } return n; };
+const esc = s => String(s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+function tableHTML(head, rows, cls) {
+  return `<thead><tr>${head.map((h, i) => `<th class="${i === 0 ? 'l' : ''}">${h}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr${r.attr || ''}>${r.cells.map((c, i) => `<td class="${i === 0 ? 'l' : ''} ${(r.cls && r.cls[i]) || ''}">${c}</td>`).join('')}</tr>`).join('')}</tbody>`;
+}
+
+/* ================================================================== tab: seasonality */
+const SEA = { ex: 'COMBINED', metric: 'pct', from: '2019', excl: true, rel: true };
+const WD = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'];
+
+function seaCollect() {
+  const all = exRows('D', SEA.ex); if (!all.length) return null;
+  const from = fromDate(SEA.from, all.at(-1).date);
+  const out = { wd: WD.map(() => []), mo: MON.map(() => []), dom: Array.from({ length: 31 }, () => []), allV: [], used: 0, skipped: 0 };
+  for (const r of all) {
+    if (r.date < from || !Number.isFinite(r.net) || !(r.bookStart > 0)) continue;
+    if (SEA.excl && (r.outlier || r.cov < 1 || isBreakDay(r))) { out.skipped++; continue; }
+    const v = SEA.metric === 'pct' ? r.net / r.bookStart * 100 : r.net, it = { v, y: r.date.getFullYear() }, wd = r.date.getDay();
+    out.used++; out.allV.push(v); if (wd >= 1 && wd <= 5) out.wd[wd - 1].push(it);
+    out.mo[r.date.getMonth()].push(it); out.dom[r.date.getDate() - 1].push(it);
+  }
+  return out;
+}
+function groupStats(items, label, base = 0) {
+  const n = items.length, g = { label, n };
+  if (!n) return g;
+  const vs = items.map(x => x.v), mean = meanOf(vs), sd = n > 1 ? Math.sqrt(vs.reduce((a, x) => a + (x - mean) ** 2, 0) / (n - 1)) : NaN, se = sd / Math.sqrt(n);
+  const by = new Map(); for (const x of items) { if (!by.has(x.y)) by.set(x.y, []); by.get(x.y).push(x.v); }
+  const ym = [...by.values()].map(meanOf);
+  return Object.assign(g, { raw: mean, mean: mean - base, median: medianOf(vs) - base, se, t: se > 0 ? (mean - base) / se : NaN, pctPos: vs.filter(x => x > 0).length / n * 100, years: ym.length, yearsPos: ym.filter(x => x > 0).length });
+}
+const seaFmt = (v, signed) => !Number.isFinite(v) ? '–' : SEA.metric === 'pct' ? `${signed ? sgn(v) : (v < 0 ? '−' : '')}${Math.abs(v).toFixed(3)}%` : fmtKCr(v, signed);
+const seaAxis = v => SEA.metric === 'pct' ? `${v.toFixed(2)}%` : (Math.abs(v) >= 1000 ? `${+(v / 1000).toFixed(1)}K` : v.toFixed(0));
+const seaNoisy = g => !(Math.abs(g.t) >= 2);
+
+function drawBarChart(mount, groups, o) {
+  mount.replaceChildren();
+  const G = groups.length, W = Math.max(260, mount.clientWidth), H = o.height || 230, padL = 56, padR = 8, padT = 14, padB = 26;
+  const svg = el('svg', { viewBox: `0 0 ${W} ${H}`, height: H, role: 'img', 'aria-label': o.title }, mount);
+  const tip = document.createElement('div'); tip.className = 'tsv-tip'; mount.appendChild(tip);
+  let lo = 0, hi = 0;
+  for (const g of groups) if (g.n) { const s = Number.isFinite(g.se) ? g.se : 0; lo = Math.min(lo, g.mean - s); hi = Math.max(hi, g.mean + s); }
+  if (hi === lo) hi = lo + 1;
+  const pad = (hi - lo) * 0.1; if (hi > 0) hi += pad; if (lo < 0) lo -= pad;
+  const Y = v => padT + (hi - v) / (hi - lo) * (H - padT - padB), step = (W - padL - padR) / G, bw = Math.max(3, step * 0.62), y0 = Y(0);
+  for (const t of niceTicks(lo, hi, 3)) {
+    el('line', { x1: padL, x2: W - padR, y1: Y(t), y2: Y(t), class: t === 0 ? 'zero' : 'gridline' }, svg);
+    const tx = el('text', { x: padL - 6, y: Y(t) + 4, 'text-anchor': 'end', class: 'tick' }, svg); tx.textContent = o.axis(t);
+  }
+  const band = el('rect', { class: 'hover-band', y: padT, width: step, height: H - padT - padB, rx: 4, visibility: 'hidden' }, svg);
+  const stride = Math.max(1, Math.ceil(20 / step));
+  groups.forEach((g, i) => {
+    const cx = padL + (i + 0.5) * step;
+    if (g.n) {
+      const yv = Y(g.mean), faded = seaNoisy(g);
+      el('rect', { x: cx - bw / 2, y: Math.min(y0, yv), width: bw, height: Math.max(1, Math.abs(yv - y0)), rx: bw > 8 ? 2 : 0, style: `fill:${g.mean >= 0 ? 'var(--pos)' : 'var(--neg)'};opacity:${faded ? 0.4 : 1}` }, svg);
+      if (Number.isFinite(g.se) && g.se > 0) {
+        const a = Y(g.mean - g.se), b = Y(g.mean + g.se), st = 'stroke:var(--ink-2);stroke-width:1.2';
+        el('line', { x1: cx, x2: cx, y1: a, y2: b, style: st }, svg); el('line', { x1: cx - 3, x2: cx + 3, y1: a, y2: a, style: st }, svg); el('line', { x1: cx - 3, x2: cx + 3, y1: b, y2: b, style: st }, svg);
+      }
+      if (step >= 46 && G <= 12) { const t = el('text', { x: cx, y: g.mean >= 0 ? y0 + 14 : y0 - 6, 'text-anchor': 'middle', class: `lbl-t ${g.mean >= 0 ? 'lbl-pos' : 'lbl-neg'}` }, svg); t.textContent = o.val(g.mean); }
+    }
+    if (i % stride === 0) { const t = el('text', { x: cx, y: H - 8, 'text-anchor': 'middle', class: 'cat' }, svg); t.textContent = g.label; }
+    const hit = el('rect', { x: padL + i * step, y: padT, width: step, height: H - padT - padB, fill: 'transparent' }, svg);
+    hit.addEventListener('pointermove', e => {
+      band.setAttribute('x', padL + i * step); band.setAttribute('visibility', 'visible'); tip.innerHTML = o.tip(g); tip.classList.add('on');
+      const wr = mount.getBoundingClientRect(), tw = tip.offsetWidth; let lx = e.clientX - wr.left + 14; if (lx + tw > wr.width - 4) lx = e.clientX - wr.left - tw - 14; tip.style.left = `${Math.max(4, lx)}px`; tip.style.top = '16px';
+    });
+    hit.addEventListener('pointerleave', () => { band.setAttribute('visibility', 'hidden'); tip.classList.remove('on'); });
+  });
+}
+
+function seaTip(unit) {
+  return g => !g.n ? `<div class="t">${g.label}</div><div class="r"><span>No days in sample</span><b>–</b></div>` : `<div class="t">${g.label}</div>
+    <div class="r"><span>${SEA.rel ? 'Versus the overall average' : 'Average net flow per day'}</span><b class="${g.mean >= 0 ? 'pos' : 'neg'}">${seaFmt(g.mean, true)}</b></div>
+    ${SEA.rel ? `<div class="r"><span>Average net flow per day</span><b>${seaFmt(g.raw, true)}</b></div>` : ''}
+    <div class="r"><span>Median${SEA.rel ? ' (versus overall)' : ''}</span><b>${seaFmt(g.median, true)}</b></div>
+    <div class="r"><span>Days with a net build</span><b>${g.pctPos.toFixed(0)}%</b></div>
+    <div class="r"><span>Years with a positive average</span><b>${g.yearsPos} of ${g.years}</b></div>
+    <div class="r"><span>Days in sample</span><b>${g.n}</b></div>
+    <div class="r"><span>Standard error</span><b>±${seaFmt(g.se).replace('−', '')}</b></div>
+    <div class="note" style="color:${seaNoisy(g) ? 'var(--ink-2)' : 'var(--pos)'}">${seaNoisy(g) ? `Within noise: ${Number.isFinite(g.t) ? Math.abs(g.t).toFixed(1) : '–'} standard errors from ${SEA.rel ? 'the overall average' : 'zero'}.` : `Clearly different from ${SEA.rel ? 'the overall average' : 'zero'}: ${Math.abs(g.t).toFixed(1)} standard errors.`}</div>`;
+}
+
+function buildSeason() {
+  const root = $('#tab-season');
+  root.innerHTML = `
+    <p class="blurb">Does net flow follow a calendar pattern? Average daily net flow by weekday, month of the year and day of the month, with a year-by-month heatmap. Bars are averages over trading days; the whisker is one standard error, and faded bars cannot be told apart from zero.</p>
+    <div class="toolbar tabbar">
+      <div class="grp"><label class="lbl">Exchange</label><div class="seg small" id="seaEx"><button data-e="COMBINED">Combined</button><button data-e="NSE">NSE</button><button data-e="BSE">BSE</button></div></div>
+      <div class="grp"><label class="lbl">Measure</label><div class="seg small" id="seaM"><button data-m="pct">% of book</button><button data-m="cr">₹ crore</button></div></div>
+      <div class="grp"><label class="lbl">Compare</label><div class="seg small" id="seaRel"><button data-r="rel">Versus overall average</button><button data-r="raw">Raw average</button></div></div>
+      <div class="grp"><label class="lbl" for="seaFrom">History</label><select id="seaFrom">${FROM_OPTS}</select></div>
+      <label class="chk" style="display:inline-flex;gap:6px;align-items:center;color:var(--ink-2);font-size:12.5px;cursor:pointer"><input type="checkbox" id="seaExcl" checked> Leave out data-break days</label>
+    </div>
+    <section class="stats" id="seaCards"></section>
+    <div class="sgrid">
+      <section class="card tabcard"><div class="ctitle">By weekday</div><div class="csub" id="seaWdSub"></div><div class="sbar" id="seaWd"></div></section>
+      <section class="card tabcard"><div class="ctitle">By month of the year</div><div class="csub" id="seaMoSub"></div><div class="sbar" id="seaMo"></div></section>
+    </div>
+    <section class="card tabcard"><div class="ctitle">By day of the month</div><div class="csub">Days 29 to 31 have fewer observations, so read them with care.</div><div class="sbar" id="seaDom"></div></section>
+    <section class="card tabcard"><div class="ctitle" id="seaHeatT">Net flow by year and month</div><div class="csub" id="seaHeatS"></div><div class="heatwrap"><table class="heat" id="seaHeat"></table></div></section>
+    <div class="qnote" id="seaNote"></div>
+    <details class="card how"><summary>How this is calculated</summary><div>
+      <p>For each trading day, net flow is fresh exposure minus liquidated. In "% of book" mode it is divided by that day's opening book, which makes 2019 and 2026 comparable even though the book is far larger now. The charts average these daily values by weekday, by calendar month and by day of the month. Because the book grows over time, almost every group averages a positive number, so the default view subtracts the overall daily average and shows how far each group sits above or below it. "Raw average" shows the unadjusted figures. The heatmap uses the monthly CSV: each cell is that month's net flow as a % of the opening book.</p>
+      <p><b>Whisker</b> = one standard error of the average. <b>Faded bars</b> are less than two standard errors from zero (or from the overall average in the default view), so they could be chance. With about 60 bars on this tab, a few will look significant by luck alone. Check "years with a positive average" in the tooltip before trusting a pattern.</p>
+      <p><b>Data-break days</b> (left out by default) are days with a one-day jump above 20% in an exchange's book, days with missing fresh or liquidated figures, and 1 Oct 2025, when the exchanges moved to a revised reporting format.</p></div></details>`;
+  const rd = () => { if (root.offsetParent) seaDrawCharts(); };
+  let lastW = 0; new ResizeObserver(() => { if (root.offsetParent && root.clientWidth !== lastW) { lastW = root.clientWidth; rd(); } }).observe(root);
+  bindSeg($('#seaEx'), 'e', () => SEA.ex, x => { SEA.ex = x; refreshSeason(); });
+  bindSeg($('#seaM'), 'm', () => SEA.metric, x => { SEA.metric = x; refreshSeason(); });
+  bindSeg($('#seaRel'), 'r', () => SEA.rel ? 'rel' : 'raw', x => { SEA.rel = x === 'rel'; refreshSeason(); });
+  $('#seaFrom').addEventListener('change', e => { SEA.from = e.target.value; refreshSeason(); });
+  $('#seaExcl').addEventListener('change', e => { SEA.excl = e.target.checked; refreshSeason(); });
+}
+
+function seaDrawCharts() {
+  const c = seaCollect(); if (!c) return;
+  const base = SEA.rel ? meanOf(c.allV) : 0; c.base = base;
+  const wd = c.wd.map((a, i) => groupStats(a, WD[i], base)), mo = c.mo.map((a, i) => groupStats(a, MON[i], base)), dom = c.dom.map((a, i) => groupStats(a, String(i + 1), base));
+  const val = v => SEA.metric === 'pct' ? `${Math.abs(v).toFixed(2)}%` : (Math.abs(v) >= 1000 ? `${(Math.abs(v) / 1000).toFixed(1)}K` : Math.abs(v).toFixed(0));
+  drawBarChart($('#seaWd'), wd, { title: 'Average net flow by weekday', axis: seaAxis, val, tip: seaTip() });
+  drawBarChart($('#seaMo'), mo, { title: 'Average net flow by month', axis: seaAxis, val, tip: seaTip() });
+  drawBarChart($('#seaDom'), dom.map(g => Object.assign(g, { label: g.label })), { title: 'Average net flow by day of month', axis: seaAxis, val, tip: g => seaTip()(Object.assign({}, g, { label: `Day ${g.label} of the month` })), height: 240 });
+  return { c, wd, mo, dom };
+}
+
+function refreshSeason() {
+  const per = seaDrawCharts(); const box = $('#seaCards');
+  if (!per) { box.replaceChildren(); return; }
+  const { c, wd, mo, dom } = per, enough = a => a.filter(g => g.n >= 20);
+  const best = a => enough(a).reduce((x, g) => !x || g.mean > x.mean ? g : x, null), worst = a => enough(a).reduce((x, g) => !x || g.mean < x.mean ? g : x, null);
+  const card = (k, g, lab) => !g ? [k, '–', 'not enough days', ''] : [k, lab(g), `${seaFmt(g.mean, true)} per day${SEA.rel ? ' vs average' : ''} · ${g.pctPos.toFixed(0)}% of days up${seaNoisy(g) ? ' · within noise' : ''}`, g.mean >= 0 ? 'pos' : 'neg'];
+  renderCards(box, [
+    card('Strongest weekday', best(wd), g => g.label), card('Weakest weekday', worst(wd), g => g.label),
+    card('Strongest month', best(mo), g => g.label), card('Weakest month', worst(mo), g => g.label),
+    card('Strongest day of month', best(dom), g => `Day ${g.label}`), card('Weakest day of month', worst(dom), g => `Day ${g.label}`),
+  ]);
+  const unit = SEA.metric === 'pct' ? 'as % of the opening book' : 'in ₹ crore';
+  const ref = SEA.rel ? `, minus the overall average of ${seaFmt(c.base, true)} per day` : '';
+  $('#seaWdSub').textContent = `Average daily net flow ${unit}${ref}`; $('#seaMoSub').textContent = `Average daily net flow ${unit}${ref}, by calendar month`;
+  const sig = [wd, mo, dom].map(a => a.filter(g => g.n && !seaNoisy(g)).length), tot = [wd, mo, dom].map(a => a.filter(g => g.n).length);
+  $('#seaNote').innerHTML = `${c.used.toLocaleString('en-IN')} trading days used${SEA.excl ? `, ${c.skipped} data-break days left out` : ''}. Bars clearly different from ${SEA.rel ? 'the overall average' : 'zero'}: ${sig[0]} of ${tot[0]} weekdays, ${sig[1]} of ${tot[1]} months, ${sig[2]} of ${tot[2]} days of the month. About 1 in 20 bars would clear that bar by chance alone.`;
+  seaHeat();
+}
+
+function seaHeat() {
+  const all = exRows('M', SEA.ex), latest = all.at(-1); if (!latest) { $('#seaHeat').innerHTML = ''; return; }
+  const from = fromDate(SEA.from, latest.date), rows = all.filter(r => r.date >= from), pct = SEA.metric === 'pct';
+  const val = r => pct ? r.pct : r.net / 1000, years = [...new Set(rows.map(r => r.from.getFullYear()))].sort((a, b) => b - a);
+  const mx = pct ? 12 : Math.max(1, ...rows.map(r => Math.abs(val(r))).filter(Number.isFinite));
+  const fmt = v => pct ? `${v.toFixed(1)}%` : v.toFixed(1);
+  let h = `<thead><tr><th class="rowh">Year</th>${MON.map(m => `<th>${m}</th>`).join('')}<th>Year</th></tr></thead><tbody>`;
+  for (const y of years) {
+    const yr = rows.filter(r => r.from.getFullYear() === y); let cells = '';
+    for (let m = 0; m < 12; m++) {
+      const r = yr.find(x => x.from.getMonth() === m);
+      if (!r || !Number.isFinite(val(r))) { cells += '<td></td>'; continue; }
+      const v = val(r), a = Math.round(Math.min(Math.abs(v) / mx, 1) * 62), note = [r.partial ? 'month to date' : '', r.outlier ? 'one-day jump above 20%' : '', (r.from <= BREAK.date && BREAK.date <= r.to) ? 'revised reporting format from 1 Oct 2025' : ''].filter(Boolean).join(', ');
+      cells += `<td style="background:color-mix(in srgb, var(${v >= 0 ? '--pos' : '--neg'}) ${a}%, transparent)" title="${MON[m]} ${y}: ${pct ? v.toFixed(2) + '% of opening book' : fmtKCr(r.net, true)}${note ? ' (' + note + ')' : ''}">${fmt(v)}${r.partial ? '*' : ''}${note && !r.partial ? ' ⚠' : ''}</td>`;
+    }
+    const tot = yr.reduce((a, r) => a + (r.net || 0), 0), yv = pct ? (yr[0].bookStart > 0 ? tot / yr[0].bookStart * 100 : NaN) : tot / 1000;
+    cells += `<td style="font-weight:700" class="${yv >= 0 ? 'pos' : 'neg'}">${Number.isFinite(yv) ? fmt(yv) : '–'}</td>`;
+    h += `<tr><td class="rowh">${y}</td>${cells}</tr>`;
+  }
+  let avg = '', pos = '';
+  for (let m = 0; m < 12; m++) {
+    const vs = rows.filter(r => r.from.getMonth() === m && !r.partial).map(val).filter(Number.isFinite);
+    avg += `<td>${vs.length ? fmt(meanOf(vs)) : ''}</td>`; pos += `<td>${vs.length ? `${vs.filter(x => x > 0).length}/${vs.length}` : ''}</td>`;
+  }
+  h += `<tr class="foot"><td class="rowh">Average</td>${avg}<td></td></tr><tr class="foot"><td class="rowh">Years up</td>${pos}<td></td></tr></tbody>`;
+  $('#seaHeat').innerHTML = h;
+  $('#seaHeatT').textContent = pct ? 'Monthly net flow, % of the opening book' : 'Monthly net flow, ₹ K Cr';
+  $('#seaHeatS').textContent = '* month to date · ⚠ a data break falls in that month (jump above 20%, or the 1 Oct 2025 reporting change). Year column: net flow for the year' + (pct ? ' as % of that year’s first opening book.' : ' in ₹ K Cr.');
+}
+
+/* ================================================================== tab: records & flushes */
+const REC = { ex: 'COMBINED', g: 'D', thr: { D: 2, W: 3, M: 5 }, from: '2019', excl: true, rows: [], events: [] };
+const THR_OPTS = { D: [1, 1.5, 2, 3, 5], W: [2, 3, 5, 8], M: [3, 5, 8, 10] };
+const PERIOD = { D: 'day', W: 'week', M: 'month' };
+
+function recSeries() {
+  const base = exRows(REC.g, REC.ex); if (!base.length) return [];
+  const from = fromDate(REC.from, base.at(-1).date), thr = REC.thr[REC.g];
+  return base.filter(r => r.date >= from).map(r => {
+    const flagged = flaggedRow(r), npct = r.bookStart > 0 ? r.net / r.bookStart * 100 : NaN;
+    return Object.assign({}, r, { flagged, npct, book: r.bookEnd, flush: Number.isFinite(npct) && npct <= -thr && !(REC.excl && flagged) });
+  });
+}
+function recEvents(rows) {
+  const gap = REC.g === 'D' ? 3 : 1, groups = []; let cur = null;
+  rows.forEach((r, i) => { if (!r.flush) return; if (cur && i - cur.last <= gap) cur.last = i; else { if (cur) groups.push(cur); cur = { first: i, last: i }; } });
+  if (cur) groups.push(cur);
+  return groups.map(e => {
+    const seg = rows.slice(e.first, e.last + 1), net = seg.reduce((a, r) => a + (r.net || 0), 0), start = seg[0].bookStart, worst = seg.reduce((a, r) => r.npct < a.npct ? r : a);
+    return { from: seg[0].from, to: seg.at(-1).to, n: seg.length, flushN: seg.filter(r => r.flush).length, net, pct: start > 0 ? net / start * 100 : NaN, start, worst, flagged: seg.some(r => r.flagged) };
+  });
+}
+function longestRun(rows, test, reset) {
+  let best = { len: 0 }, cur = 0, st = 0;
+  rows.forEach((r, i) => { if (reset && reset(r)) { cur = 0; return; } if (test(r)) { if (!cur) st = i; cur++; if (cur > best.len) best = { len: cur, i0: st, i1: i }; } else cur = 0; });
+  return best;
+}
+
+function recRecords() {
+  const out = [], add = (g, k, v, vc, when, note, from, to) => out.push({ g, k, v, vc, when, note, from, to });
+  const sd = d => fmtDate(d), age = d => { const n = daysBetween(d, new Date()); return n <= 0 ? 'today' : `${n.toLocaleString('en-IN')} days ago`; };
+  const hasD = HAS.D && exRows('D', REC.ex).length;
+  const Dall = hasD ? exRows('D', REC.ex) : [], latest = Dall.at(-1);
+  const from = latest ? fromDate(REC.from, latest.date) : null, ok = r => Number.isFinite(r.net) && r.bookStart > 0 && !(REC.excl && flaggedRow(r));
+  const D = Dall.filter(r => r.date >= from && ok(r));
+  const pickMax = (rows, f) => rows.reduce((a, r) => !a || f(r) > f(a) ? r : a, null), pickMin = (rows, f) => rows.reduce((a, r) => !a || f(r) < f(a) ? r : a, null);
+  const pc = r => r.net / r.bookStart * 100;
+  if (hasD) {
+    const hi = pickMax(Dall.filter(r => r.date >= from), r => r.bookEnd);
+    add('Book', 'Record book', fmtKCr(hi.bookEnd), '', sd(hi.date), age(hi.date), hi.date, hi.date);
+    let run = -Infinity, n12 = 0; const cut = new Date(latest.date); cut.setFullYear(cut.getFullYear() - 1);
+    for (const r of Dall) { if (r.bookEnd >= run) { run = r.bookEnd; if (r.date > cut) n12++; } }
+    add('Book', 'Days at a record high in the last 12 months', String(n12), '', `to ${sd(latest.date)}`, 'counted against the all-time high in the data');
+    const ms = REC.ex === 'BSE' ? [1000, 2500, 5000, 7500, 10000] : [10000, 25000, 50000, 75000, 100000, 125000, 150000]; let prev = null;
+    for (const t of ms) { const r = Dall.find(x => x.bookEnd >= t); if (!r) continue; add('Milestones', `Book first at ₹${(t / 1000).toLocaleString('en-IN')} K Cr`, fmtKCr(r.bookEnd), '', sd(r.date), prev ? `${daysBetween(prev, r.date).toLocaleString('en-IN')} days after the previous milestone` : '', r.date, r.date); prev = r.date; }
+    const b = pickMax(D, r => r.net), u = pickMin(D, r => r.net), bp = pickMax(D, pc), up = pickMin(D, pc), fr = pickMax(D, r => r.fresh), lq = pickMax(D, r => r.liq);
+    if (b) { add('Single days', 'Biggest one-day build', fmtKCr(b.net, true), 'pos', sd(b.date), `${sgn(pc(b))}${Math.abs(pc(b)).toFixed(2)}% of the opening book`, b.date, b.date);
+      add('Single days', 'Biggest one-day unwind', fmtKCr(u.net, true), 'neg', sd(u.date), `${sgn(pc(u))}${Math.abs(pc(u)).toFixed(2)}% of the opening book`, u.date, u.date);
+      add('Single days', 'Biggest one-day build, as % of book', `${sgn(pc(bp))}${Math.abs(pc(bp)).toFixed(2)}%`, 'pos', sd(bp.date), fmtKCr(bp.net, true), bp.date, bp.date);
+      add('Single days', 'Biggest one-day unwind, as % of book', `${sgn(pc(up))}${Math.abs(pc(up)).toFixed(2)}%`, 'neg', sd(up.date), fmtKCr(up.net, true), up.date, up.date);
+      add('Single days', 'Highest one-day fresh exposure', fmtKCr(fr.fresh), '', sd(fr.date), `${(fr.fresh / fr.bookStart * 100).toFixed(2)}% of the opening book`, fr.date, fr.date);
+      add('Single days', 'Highest one-day liquidation', fmtKCr(lq.liq), '', sd(lq.date), `${(lq.liq / lq.bookStart * 100).toFixed(2)}% of the opening book`, lq.date, lq.date); }
+    const dRun = (test, name, cls) => { const r = longestRun(Dall.filter(x => x.date >= from), test, x => !ok(x)), rows = Dall.filter(x => x.date >= from); if (r.len) add('Streaks', name, `${r.len} days`, cls, `${fmtDM(rows[r.i0].date)} to ${sd(rows[r.i1].date)}`, '', rows[r.i0].date, rows[r.i1].date); };
+    dRun(r => r.net > 0, 'Longest run of days with a net build', 'pos'); dRun(r => r.net < 0, 'Longest run of days with a net unwind', 'neg');
+  }
+  for (const [g, nm, key] of [['W', 'week', 'Weeks'], ['M', 'month', 'Months']]) {
+    const base = exRows(g, REC.ex); if (!base.length) continue;
+    const f = fromDate(REC.from, base.at(-1).date), R = base.filter(r => r.date >= f && !r.partial && Number.isFinite(r.net) && r.bookStart > 0 && !(REC.excl && flaggedRow(r)));
+    if (!R.length) continue;
+    const lab = r => g === 'M' ? monLabel(r.from) : `week ending ${sd(r.to)}`, b = pickMax(R, r => r.net), u = pickMin(R, r => r.net), bp = pickMax(R, r => r.pct), up = pickMin(R, r => r.pct);
+    add(key, `Biggest ${nm} build`, fmtKCr(b.net, true), 'pos', lab(b), `${sgn(b.pct)}${Math.abs(b.pct).toFixed(2)}% of the opening book`, b.from, b.to);
+    add(key, `Biggest ${nm} unwind`, fmtKCr(u.net, true), 'neg', lab(u), `${sgn(u.pct)}${Math.abs(u.pct).toFixed(2)}% of the opening book`, u.from, u.to);
+    add(key, `Best ${nm}, as % of book`, `${sgn(bp.pct)}${Math.abs(bp.pct).toFixed(2)}%`, 'pos', lab(bp), fmtKCr(bp.net, true), bp.from, bp.to);
+    add(key, `Worst ${nm}, as % of book`, `${sgn(up.pct)}${Math.abs(up.pct).toFixed(2)}%`, 'neg', lab(up), fmtKCr(up.net, true), up.from, up.to);
+    if (g === 'M') for (const [test, name, cls] of [[r => r.net > 0, 'Longest run of months with a net build', 'pos'], [r => r.net < 0, 'Longest run of months with a net unwind', 'neg']]) {
+      const rr = longestRun(R, test); if (rr.len) add('Streaks', name, `${rr.len} months`, cls, `${monLabel(R[rr.i0].from)} to ${monLabel(R[rr.i1].from)}`, '', R[rr.i0].from, R[rr.i1].to);
+    }
+  }
+  return out;
+}
+
+function buildRec() {
+  const root = $('#tab-rec');
+  root.innerHTML = `
+    <p class="blurb">Margin flushes are stretches when the leveraged book shrinks sharply: liquidations far above fresh buying, relative to the opening book. Below you can see them on a chart, list the largest events, and browse records for single days, weeks, months and streaks.</p>
+    <div class="toolbar tabbar">
+      <div class="grp"><label class="lbl">Exchange</label><div class="seg small" id="recEx"><button data-e="COMBINED">Combined</button><button data-e="NSE">NSE</button><button data-e="BSE">BSE</button></div></div>
+      <div class="grp"><label class="lbl">Granularity</label><div class="seg small" id="recG"><button data-g="D">Daily</button><button data-g="W">Weekly</button><button data-g="M">Monthly</button></div></div>
+      <div class="grp"><label class="lbl" for="recThr">A flush is a net unwind of at least</label><select id="recThr"></select></div>
+      <div class="grp"><label class="lbl" for="recFrom">History</label><select id="recFrom">${FROM_OPTS}</select></div>
+      <label class="chk" style="display:inline-flex;gap:6px;align-items:center;color:var(--ink-2);font-size:12.5px;cursor:pointer"><input type="checkbox" id="recExcl" checked> Leave out data-break days</label>
+    </div>
+    <section class="stats" id="recCards"></section>
+    <section class="card tabcard"><div id="recView"></div><div class="qnote" id="recNote"></div></section>
+    <section class="card tabcard"><div class="ctitle">Largest flush events</div><div class="csub" id="recEvSub"></div><div class="tblwrap"><table class="ep" id="recEvents"></table></div></section>
+    <section class="card tabcard"><div class="ctitle">Records</div><div class="csub">Click a row to scroll the chart to it.</div><div class="tblwrap" style="max-height:none"><table class="ep" id="recTable"></table></div></section>
+    <details class="card how"><summary>How this is calculated</summary><div>
+      <p>Each period's <b>net flow</b> is fresh exposure minus liquidated, shown as a % of the opening book. A period is a <b>flush</b> when that figure is at or below the threshold you choose (red bars). Nearby flush periods are merged into one <b>event</b>: flush days within 3 trading days of each other, or adjacent weeks or months. The event's size is the total net flow across it divided by the book at its start.</p>
+      <p>This is a practical rule, not an official definition, so change the threshold to see how many events qualify. Records are the extreme values in the history you select. Streaks count consecutive periods with a net build or net unwind.</p>
+      <p><b>Data-break days</b> are left out by default: a one-day jump above 20% in an exchange's book, missing fresh or liquidated figures, and the period holding 1 Oct 2025, when the revised reporting format began. That day alone adds about ₹7 K Cr of NSE net flow that is a reporting effect, so it would otherwise top the build records.</p></div></details>`;
+  TABS.rec.view = makeTSView($('#recView'), {
+    title: () => `net flow as % of opening book · ${GRAN[REC.g].toLowerCase()} · ${REC.ex.toLowerCase()}`, showFlags: flagsOn, navVal: r => r.npct,
+    panels: () => [
+      { title: `Net flow per ${PERIOD[REC.g]}, % of opening book (red = flush)`, height: 220, series: [{ key: 'npct', kind: 'bar', fill: r => r.flush ? 'var(--neg)' : (r.npct >= 0 ? 'var(--pos)' : 'var(--neg)'), alpha: r => r.flush ? 1 : (r.npct >= 0 ? 0.85 : 0.35) }], zero: true, flagKey: 'flagged', refs: [{ v: -REC.thr[REC.g], label: `flush ≤ −${REC.thr[REC.g]}%` }], yFmt: v => `${v.toFixed(0)}%` },
+      { title: 'Book (₹ crore)', height: 130, series: [{ key: 'book', kind: 'area', color: 'var(--book)' }], yFmt: v => Math.abs(v) >= 1000 ? `${+(v / 1000).toFixed(0)}K` : `${v}` },
+    ],
+    tip: r => {
+      const head = REC.g === 'M' ? monLabel(r.from) : REC.g === 'W' ? `Week ending ${fmtDate(r.to)}` : fmtDate(r.date), notes = [];
+      if (r.flush) notes.push('Flush: net unwind beyond the threshold.'); if (r.flagged && flagsOn()) notes.push('Data break: a one-day jump above 20%, missing flow figures, or the 1 Oct 2025 reporting change.'); if (r.partial) notes.push('Period not finished yet.');
+      return `<div class="t">${head}</div><div class="r"><span>Net flow</span><b class="${r.net >= 0 ? 'pos' : 'neg'}">${fmtKCr(r.net, true)} (${fmtPct(r.npct, true)})</b></div>
+        <div class="r"><span>Fresh exposure</span><b>${fmtKCr(r.fresh)}</b></div><div class="r"><span>Liquidated</span><b>${fmtKCr(r.liq)}</b></div>
+        <div class="r"><span>Book at end</span><b>${fmtKCr(r.bookEnd)}</b></div>${notes.length ? `<div class="note">${notes.join(' ')}</div>` : ''}`;
+    },
+  });
+  bindSeg($('#recEx'), 'e', () => REC.ex, x => { REC.ex = x; refreshRec(true); });
+  bindSeg($('#recG'), 'g', () => REC.g, x => { REC.g = x; fillThr(); refreshRec(true); });
+  $('#recThr').addEventListener('change', e => { REC.thr[REC.g] = +e.target.value; refreshRec(false); });
+  $('#recFrom').addEventListener('change', e => { REC.from = e.target.value; refreshRec(true); });
+  $('#recExcl').addEventListener('change', e => { REC.excl = e.target.checked; refreshRec(false); });
+  const focus = e => { const tr = e.target.closest('tr[data-f]'); if (!tr) return; TABS.rec.view.focusDates(new Date(+tr.dataset.f), new Date(+tr.dataset.t), REC.g === 'D' ? 30 : 12); };
+  $('#recEvents').addEventListener('click', focus); $('#recTable').addEventListener('click', focus);
+  fillThr();
+}
+function fillThr() { const s = $('#recThr'); s.innerHTML = THR_OPTS[REC.g].map(v => `<option value="${v}">${v}% of the opening book</option>`).join(''); s.value = REC.thr[REC.g]; }
+
+function refreshRec(reset) {
+  if (!HAS[REC.g]) REC.g = HAS.D ? 'D' : HAS.W ? 'W' : 'M';
+  for (const b of $('#recG').querySelectorAll('button')) { b.disabled = !HAS[b.dataset.g]; b.setAttribute('aria-pressed', b.dataset.g === REC.g); }
+  fillThr();
+  REC.rows = recSeries(); REC.events = recEvents(REC.rows);
+  TABS.rec.view.setRows(REC.rows, { gran: REC.g, reset });
+
+  const ev = REC.events, thr = REC.thr[REC.g], p = PERIOD[REC.g], rows = REC.rows, latest = rows.at(-1);
+  const nFlush = rows.filter(r => r.flush).length, big = ev.reduce((a, e) => !a || e.pct < a.pct ? e : a, null), lastEv = ev.at(-1);
+  const recs = recRecords(), find = k => recs.find(r => r.k === k);
+  const cards = [], c1 = find('Record book'), c2 = find('Biggest one-day build') || find('Biggest month build'), c3 = find('Biggest one-day unwind') || find('Biggest month unwind');
+  if (c1) cards.push(['Record book', c1.v, `${c1.when} · ${c1.note}`, '']);
+  if (c2) cards.push([c2.k, c2.v, `${c2.when} · ${c2.note}`, 'pos']);
+  if (c3) cards.push([c3.k, c3.v, `${c3.when} · ${c3.note}`, 'neg']);
+  cards.push([`Flush ${p}s`, String(nFlush), `net unwind of ${thr}% or more · ${ev.length} event${ev.length === 1 ? '' : 's'}`, '']);
+  cards.push(['Largest flush event', big ? fmtPct(big.pct, true) : '–', big ? `${fmtDate(big.from)}${big.n > 1 ? ' to ' + fmtDate(big.to) : ''} · ${fmtKCr(big.net, true)}` : 'none at this threshold', big ? 'neg' : '']);
+  cards.push(['Most recent flush', lastEv ? fmtDate(lastEv.to) : '–', lastEv && latest ? `${daysBetween(lastEv.to, latest.date).toLocaleString('en-IN')} days before the latest data · ${fmtPct(lastEv.pct, true)}` : 'none at this threshold', '']);
+  renderCards($('#recCards'), cards);
+  $('#recNote').innerHTML = `Red bars are flush ${p}s. ` + (REC.excl ? `${rows.filter(r => r.flagged).length} data-break ${p}${rows.filter(r => r.flagged).length === 1 ? '' : 's'} left out of flush detection and records (⚠). ` : 'Data-break periods are included, so some flushes may be reporting effects. ') + 'Records and the event list use the history you chose above.';
+
+  // events table
+  const top = [...ev].sort((a, b) => a.pct - b.pct).slice(0, 12);
+  $('#recEvSub').textContent = `Merged runs of flush ${p}s, ranked by size relative to the opening book. Click a row to scroll to it.`;
+  $('#recEvents').innerHTML = top.length ? tableHTML(['Start', 'End', `${GRAN_NOUN[REC.g][0].toUpperCase() + GRAN_NOUN[REC.g].slice(1)} in event`, 'Net flow (₹ Cr)', '% of opening book', 'Worst single ' + p, 'Book at start'],
+    top.map(e => ({ attr: ` class="click" data-f="${e.from.getTime()}" data-t="${e.to.getTime()}"`, cells: [fmtDate(e.from), fmtDate(e.to), `${e.n}`, `−${Math.abs(e.net).toLocaleString('en-IN', { maximumFractionDigits: 0 })}`, `${e.pct.toFixed(2)}%`, `${e.worst.npct.toFixed(2)}% (${fmtDM(e.worst.date)} ’${String(e.worst.date.getFullYear()).slice(2)})`, fmtKCr(e.start)], cls: [, , , 'neg', 'neg'] })))
+    : '<tbody><tr><td style="text-align:center;color:var(--ink-3)">No flush events at this threshold. Try a lower one.</td></tr></tbody>';
+  // records table
+  let h = '<thead><tr><th class="l">Record</th><th>Value</th><th>When</th><th class="l">Context</th></tr></thead><tbody>', g = '';
+  for (const r of recs) {
+    if (r.g !== g) { g = r.g; h += `<tr><td colspan="4" class="l" style="font-weight:700;color:var(--ink-2);background:var(--bg)">${g}</td></tr>`; }
+    h += `<tr class="${r.from ? 'click' : ''}" ${r.from ? `data-f="${r.from.getTime()}" data-t="${r.to.getTime()}"` : ''}><td class="l">${r.k}</td><td class="${r.vc}"><b>${r.v}</b></td><td>${r.when}</td><td class="l" style="color:var(--ink-2)">${r.note}</td></tr>`;
+  }
+  $('#recTable').innerHTML = h + '</tbody>';
+}
+
+/* ================================================================== tab: data health */
+function healthCompute() {
+  const D = { NSE: exRows('D', 'NSE'), BSE: exRows('D', 'BSE') }, since = new Date(2019, 0, 1), checks = [], tables = {};
+  const add = (s, t, d) => checks.push({ s, t, d });
+  const lastN = D.NSE.at(-1) ? D.NSE.at(-1).date : null, lastB = D.BSE.at(-1) ? D.BSE.at(-1).date : null;
+  const latest = [lastN, lastB].filter(Boolean).sort((a, b) => b - a)[0] || (DATA.M && exRows('M', 'COMBINED').at(-1) ? exRows('M', 'COMBINED').at(-1).date : null);
+
+  // 1 freshness
+  if (latest) {
+    const age = bdaysBetween(latest, new Date()), st = age <= 3 ? 'ok' : age <= 7 ? 'warn' : 'bad';
+    add(st, 'Data is up to date', `Latest row: NSE ${lastN ? fmtDate(lastN) : 'none'}, BSE ${lastB ? fmtDate(lastB) : 'none'}. That is ${age} business day${age === 1 ? '' : 's'} before today (${fmtDate(new Date())}).${META && META.fetched_at ? ` Downloaded ${esc(META.fetched_at)}${META.url ? ' from ' + esc(META.url) : ''}.` : ''}${st !== 'ok' ? ' Run update_data.bat (or python mtf_netflow.py --refresh) and reload the page.' : ''}`);
+    if (lastN && lastB) add(lastN.getTime() === lastB.getTime() ? 'ok' : 'warn', 'NSE and BSE end on the same day', lastN.getTime() === lastB.getTime() ? 'Both exchanges have data to the same date.' : `NSE ends ${fmtDate(lastN)} and BSE ${fmtDate(lastB)}. Combined figures for the later day cover one exchange only.`);
+  }
+
+  // 2 gaps
+  const gaps = [];
+  for (const ex of ['NSE', 'BSE']) { const rows = D[ex]; for (let i = 1; i < rows.length; i++) { const d = daysBetween(rows[i - 1].date, rows[i].date); if (d >= 5) gaps.push({ ex, from: rows[i - 1].date, to: rows[i].date, days: d }); } }
+  gaps.sort((a, b) => b.to - a.to); const g7 = gaps.filter(g => g.days >= 7 && g.to >= since), g5 = gaps.filter(g => g.days < 7 && g.to >= since);
+  add(g7.length ? 'warn' : 'ok', 'No long gaps in the daily history', g7.length ? `${g7.length} gap${g7.length === 1 ? '' : 's'} of 7 or more calendar days since 2019. Flows on missing days are not in the totals.` : `No gaps of 7 or more calendar days since 2019.${g5.length ? ` ${g5.length} gaps of 5 to 6 days, which are usually holiday clusters.` : ''}`);
+  tables.gaps = { head: ['Exchange', 'Last row before', 'Next row', 'Calendar days'], rows: gaps.map(g => ({ cells: [g.ex, fmtDate(g.from), fmtDate(g.to), String(g.days)], cls: [, , , g.days >= 7 ? 'neg' : ''] })) };
+
+  // 3 date alignment
+  if (D.NSE.length && D.BSE.length) {
+    const bseStart = D.BSE[0].date, setN = new Map(D.NSE.filter(r => r.date >= bseStart).map(r => [r.key, r])), setB = new Map(D.BSE.map(r => [r.key, r]));
+    const onlyN = [...setN.keys()].filter(k => !setB.has(k)), onlyB = [...setB.keys()].filter(k => !setN.has(k)), n = onlyN.length + onlyB.length;
+    const yr = {}; for (const k of onlyB) yr[k.slice(0, 4)] = (yr[k.slice(0, 4)] || 0) + 1;
+    const yrTxt = Object.keys(yr).sort((a, b) => yr[b] - yr[a]).slice(0, 3).map(y => `${y}: ${yr[y]}`).join(', ');
+    add(n ? 'warn' : 'ok', 'Both exchanges report on the same days', n ? `Since BSE data starts (${fmtDate(bseStart)}), ${onlyB.length} days have BSE but no NSE row${onlyB.length ? ` (most in ${yrTxt})` : ''} and ${onlyN.length} have NSE but no BSE row. Because NSE is the larger book, months with NSE gaps understate net flow. On those days the missing exchange's fresh and liquidated amounts are absent from combined net flow, although its book is carried forward.` : 'Every day has both an NSE and a BSE row.');
+    tables.align = { head: ['Date', 'Present for', 'Missing for'], rows: [...onlyN.map(k => ({ k, p: 'NSE', m: 'BSE' })), ...onlyB.map(k => ({ k, p: 'BSE', m: 'NSE' }))].sort((a, b) => b.k.localeCompare(a.k)).map(x => ({ cells: [fmtDate(pd(x.k)), x.p, x.m] })) };
+  }
+
+  // 4 flow-field completeness
+  const cov = {}; for (const ex of ['NSE', 'BSE']) { const rows = D[ex].filter(r => r.date >= since); cov[ex] = rows.length ? meanOf(rows.map(r => r.cov)) * 100 : NaN; }
+  const covBad = Object.entries(cov).filter(([, v]) => Number.isFinite(v) && v < 99.5);
+  add(covBad.length ? 'warn' : 'ok', 'Fresh and liquidated figures are complete', `Share of days since 2019 with both figures reported: ${Object.entries(cov).filter(([, v]) => Number.isFinite(v)).map(([k, v]) => `${k} ${v.toFixed(1)}%`).join(', ')}.${covBad.length ? ' Net flow is understated on the other days.' : ''} Earlier years are less complete (see the table below).`);
+  const years = [...new Set([...D.NSE, ...D.BSE].map(r => r.date.getFullYear()))].sort();
+  tables.cov = { head: ['Year', 'NSE days', 'NSE both figures', 'BSE days', 'BSE both figures'], rows: years.map(y => { const f = ex => { const r = D[ex].filter(x => x.date.getFullYear() === y); return [r.length ? String(r.length) : '–', r.length ? `${(meanOf(r.map(x => x.cov)) * 100).toFixed(1)}%` : '–']; }; const a = f('NSE'), b = f('BSE'); return { cells: [String(y), a[0], a[1], b[0], b[1]] }; }) };
+
+  // 5 jumps and unexplained steps
+  const jumps = [], steps = [];
+  for (const ex of ['NSE', 'BSE']) {
+    const rows = D[ex];
+    for (let i = 0; i < rows.length; i++) {
+      const r = rows[i]; if (r.date < since) continue;
+      if (i > 0) { const mv = (r.bookEnd / rows[i - 1].bookEnd - 1) * 100; if (Math.abs(mv) > 20) jumps.push({ ex, date: r.date, mv, from: rows[i - 1].bookEnd, to: r.bookEnd }); }
+      if (r.bookStart > 0 && Number.isFinite(r.net)) { const mis = (r.bookEnd - r.bookStart) - r.net, rel = mis / r.bookStart * 100; if (Math.abs(rel) > 1) steps.push({ ex, date: r.date, rel, mis, net: r.net }); }
+    }
+  }
+  const opens = []; let n1 = 0;
+  for (const ex of ['NSE', 'BSE']) { const rows = D[ex]; for (let i = 1; i < rows.length; i++) { const r = rows[i], pv = rows[i - 1]; if (r.date < since || !(pv.bookEnd > 0)) continue; const gp = (r.bookStart - pv.bookEnd) / pv.bookEnd * 100; if (Math.abs(gp) > 1) n1++; if (Math.abs(gp) > 3) opens.push({ ex, date: r.date, gp, prev: pv.bookEnd, open: r.bookStart }); } }
+  opens.sort((a, b) => Math.abs(b.gp) - Math.abs(a.gp));
+  jumps.sort((a, b) => b.date - a.date); steps.sort((a, b) => b.date - a.date);
+  const jb = jumps.filter(j => sameDay(j.date, BREAK.date)).length;
+  add(jumps.length ? 'warn' : 'ok', 'No one-day jumps above 20% in a book', jumps.length ? `${jumps.length} jump${jumps.length === 1 ? '' : 's'} since 2019${jb ? `, ${jb} of them on 1 Oct 2025 when the revised reporting format began` : ''}. The rest are unexplained and probably reporting changes. These are marked ⚠ on the charts.` : 'No book moved more than 20% in a day since 2019.');
+  tables.jumps = { head: ['Date', 'Exchange', 'One-day move', 'Book before (₹ Cr)', 'Book after (₹ Cr)', 'Explanation'], rows: jumps.map(j => ({ cells: [fmtDate(j.date), j.ex, `${sgn(j.mv)}${Math.abs(j.mv).toFixed(1)}%`, j.from.toLocaleString('en-IN', { maximumFractionDigits: 0 }), j.to.toLocaleString('en-IN', { maximumFractionDigits: 0 }), sameDay(j.date, BREAK.date) ? 'Revised reporting format (NSE extended the switch to this trade date)' : 'Not explained'], cls: [, , j.mv < 0 ? 'neg' : 'pos'] })) };
+  const s3 = steps.filter(s => Math.abs(s.rel) > 3);
+  add(s3.length ? 'warn' : steps.length ? 'info' : 'ok', 'Book changes match reported flows', steps.length ? `${steps.length} day${steps.length === 1 ? '' : 's'} since 2019 where the change in book differs from fresh minus liquidated by more than 1% of the opening book (${s3.length} by more than 3%). Where this happens, a restatement or format change moved the book without a matching flow.` : 'On every day since 2019 the change in book equals fresh minus liquidated within 1%.');
+  tables.steps = { head: ['Date', 'Exchange', 'Unexplained step (₹ Cr)', '% of opening book', 'Reported net flow (₹ Cr)'], rows: steps.map(s => ({ cells: [fmtDate(s.date), s.ex, `${sgn(s.mis)}${Math.abs(s.mis).toLocaleString('en-IN', { maximumFractionDigits: 0 })}`, `${sgn(s.rel)}${Math.abs(s.rel).toFixed(1)}%`, `${sgn(s.net)}${Math.abs(s.net).toLocaleString('en-IN', { maximumFractionDigits: 0 })}`], cls: [, , s.mis < 0 ? 'neg' : 'pos'] })) };
+
+  const ex2 = opens.slice(0, 2).map(o => `${o.ex} ${fmtDate(o.date)} (${sgn(o.gp)}${Math.abs(o.gp).toFixed(1)}%)`).join(' and ');
+  add(opens.length ? 'warn' : 'ok', 'Each day opens where the previous day closed', opens.length ? `Since 2019, ${opens.length} day${opens.length === 1 ? '' : 's'} open more than 3% away from the previous close (${n1} by more than 1%)${ex2 ? `, the largest being ${ex2}` : ''}. These are restatements: the book moves overnight without any flow, so book change and net flow differ on those days.` : 'Every opening balance is within 3% of the previous close since 2019.');
+  tables.opens = { head: ['Date', 'Exchange', 'Previous close (₹ Cr)', 'Opening balance (₹ Cr)', 'Gap (₹ Cr)', 'Gap'], rows: opens.map(o => ({ cells: [fmtDate(o.date), o.ex, o.prev.toLocaleString('en-IN', { maximumFractionDigits: 0 }), o.open.toLocaleString('en-IN', { maximumFractionDigits: 0 }), `${sgn(o.open - o.prev)}${Math.abs(o.open - o.prev).toLocaleString('en-IN', { maximumFractionDigits: 0 })}`, `${sgn(o.gp)}${Math.abs(o.gp).toFixed(1)}%`], cls: [, , , , o.gp < 0 ? 'neg' : 'pos', o.gp < 0 ? 'neg' : 'pos'] })) };
+
+  // 6 CSV files agree with each other
+  const res = [], M = exRows('M', 'COMBINED'), Wk = exRows('W', 'COMBINED'), Dc = exRows('D', 'COMBINED');
+  const last = { M: M.at(-1), W: Wk.at(-1), D: Dc.at(-1) }, present = Object.entries(last).filter(([, r]) => r);
+  if (present.length > 1) {
+    const t0 = present[0][1].date.getTime(), same = present.every(([, r]) => r.date.getTime() === t0);
+    res.push([same ? 'ok' : 'bad', same ? `The ${present.length} files end on the same day (${fmtDate(present[0][1].date)}).` : `The files end on different days (${present.map(([k, r]) => `${{ M: 'monthly', W: 'weekly', D: 'daily' }[k]} ${fmtDate(r.date)}`).join(', ')}), so they came from different runs. Re-run mtf_netflow.py.`]);
+    const bk = present.map(([, r]) => r.bookEnd), spread = Math.max(...bk) - Math.min(...bk);
+    res.push([spread < 0.05 ? 'ok' : 'bad', spread < 0.05 ? `The latest combined book agrees across files (${fmtKCr(bk[0])}).` : `The latest combined book differs by ₹${spread.toFixed(2)} Cr between files.`]);
+  }
+  if (M.length && Dc.length) { const a = M.reduce((s, r) => s + (r.net || 0), 0), b = Dc.reduce((s, r) => s + (r.net || 0), 0); res.push([Math.abs(a - b) < 1 ? 'ok' : 'bad', Math.abs(a - b) < 1 ? `Total net flow in the monthly file matches the daily file (${fmtKCr(a, true)} over the full history).` : `Total net flow differs: monthly ${fmtKCr(a, true)} vs daily ${fmtKCr(b, true)}.`]); }
+  if (M.length && exRows('M', 'NSE').length) { const n = exRows('M', 'NSE').at(-1), b = exRows('M', 'BSE').at(-1), t = n.bookEnd + (b ? b.bookEnd : 0), diff = Math.abs(t - M.at(-1).bookEnd); res.push([diff < 0.05 ? 'ok' : 'bad', diff < 0.05 ? 'Combined book equals NSE plus BSE at the latest date.' : `Combined book differs from NSE + BSE by ₹${diff.toFixed(2)} Cr.`]); }
+  if (res.length) { const worst = res.some(r => r[0] === 'bad') ? 'bad' : 'ok'; add(worst, 'The CSV files agree with each other', res.map(r => (r[0] === 'ok' ? '✓ ' : '✕ ') + r[1]).join(' ')); }
+
+  // info notes
+  add('info', 'Reporting format changed on 1 Oct 2025', 'From trade date 1 Oct 2025 the exchanges use a revised daily MTF reporting format. Reported fresh and liquidated amounts roughly halve and the books step in one day (NSE up about ₹7.0 K Cr, BSE down about ₹1.8 K Cr). Gross turnover is not comparable across that date. Net flow and the book are far less affected, apart from that one day.');
+  const lc = exRows('D', 'COMBINED').at(-1) || M.at(-1); if (lc) add('info', 'Check the headline number yourself', `Latest combined book in this data: ${fmtKCr(lc.bookEnd)} on ${fmtDate(lc.date)}. Compare it with the exchange or press figure; a gap of 100× or 1,000× means the units changed.`);
+  const first = D.NSE[0]; if (first) add('info', 'Early history is weaker', `NSE data starts ${fmtDate(first.date)}. In 2017 fresh or liquidated figures are often missing and there are large reporting breaks, so the analysis tabs default to January 2019 onward.`);
+
+  // coverage per source
+  const src = [];
+  for (const [k, nm, file] of [['M', 'Monthly', PATHS.M], ['W', 'Weekly', PATHS.W], ['D', 'Daily', PATHS.D]]) { const r = exRows(k, 'COMBINED'); if (r.length) src.push({ cells: [`${nm} (${file})`, r.length.toLocaleString('en-IN'), fmtDate(r[0].from), fmtDate(r.at(-1).date)] }); }
+  for (const ex of ['NSE', 'BSE']) { const r = D[ex]; if (!r.length) continue; let wk = 0; const a = new Date(r[0].date), b = r.at(-1).date; for (const d = new Date(a); d <= b; d.setDate(d.getDate() + 1)) { const w = d.getDay(); if (w !== 0 && w !== 6) wk++; } src.push({ cells: [`Daily ${ex}`, r.length.toLocaleString('en-IN'), fmtDate(r[0].date), `${fmtDate(r.at(-1).date)} · ${wk - r.length} weekdays without a row (holidays or gaps)`] }); }
+  tables.src = { head: ['Source', 'Rows', 'First date', 'Last date'], rows: src };
+  return { checks, tables };
+}
+
+function buildHealth() {
+  $('#tab-health').innerHTML = `
+    <p class="blurb">Is the data fresh, complete and consistent? These checks run in your browser on the loaded files. Use them before trusting a number, especially after refreshing the data.</p>
+    <section class="card banner" id="hBanner"></section>
+    <section class="card tabcard" style="margin-top:0"><ul class="checks" id="hChecks"></ul></section>
+    <details class="card sec" id="dSrc" open><summary>Files and coverage</summary><div class="tblwrap"><table id="tSrc"></table></div></details>
+    <details class="card sec" id="dJumps"><summary id="sJumps">One-day jumps above 20%</summary><div class="tblwrap"><table id="tJumps"></table></div></details>
+    <details class="card sec" id="dSteps"><summary id="sSteps">Book changes not explained by flows</summary><div class="tblwrap"><table id="tSteps"></table></div></details>
+    <details class="card sec" id="dOpen"><summary id="sOpen">Opening balance differs from previous close</summary><div class="tblwrap"><table id="tOpen"></table></div></details>
+    <details class="card sec" id="dGaps"><summary id="sGaps">Gaps in the daily history</summary><div class="tblwrap"><table id="tGaps"></table></div></details>
+    <details class="card sec" id="dAlign"><summary id="sAlign">Days present on only one exchange</summary><div class="tblwrap"><table id="tAlign"></table></div></details>
+    <details class="card sec" id="dCov"><summary>Completeness of fresh and liquidated figures by year</summary><div class="tblwrap"><table id="tCov"></table></div></details>
+    <details class="card how"><summary>What each check means</summary><div>
+      <p><b>Up to date</b>: business days between the latest row and today. Up to 3 is normal because the exchanges publish the day after. <b>Gaps</b>: calendar days between consecutive rows; 5 to 6 days is normal around long holidays, 7 or more usually means missing data. <b>Same days on both exchanges</b>: a missing day on one exchange drops that exchange's flows from combined net flow for the day.</p>
+      <p><b>Opening vs previous close</b> compares each day's reported opening balance with the prior day's closing balance; a gap is an overnight restatement. <b>Jumps</b> and <b>unexplained steps</b> catch reporting changes within the day. A step is the change in book (end minus start) minus fresh minus liquidated; for a consistent file it is about zero. <b>Files agree</b>: the monthly, weekly and daily CSVs should come from one run of mtf_netflow.py and give the same latest date, latest book and total net flow.</p></div></details>`;
+}
+
+function refreshHealth() {
+  const { checks, tables } = healthCompute(), c = { ok: 0, warn: 0, bad: 0, info: 0 }; for (const k of checks) c[k.s]++;
+  const sym = { ok: '✓', warn: '!', bad: '✕', info: 'i' }, lbl = { ok: 'Passed', warn: 'Review', bad: 'Problem', info: 'Note' };
+  $('#hBanner').innerHTML = `<span class="big">${c.bad ? 'Problems found' : c.warn ? 'Some items to review' : 'All checks passed'}</span><span class="pill"><span class="ic ok" style="width:16px;height:16px;font-size:10px;margin:0">✓</span>${c.ok} passed</span><span class="pill"><span class="ic warn" style="width:16px;height:16px;font-size:10px;margin:0">!</span>${c.warn} to review</span><span class="pill"><span class="ic bad" style="width:16px;height:16px;font-size:10px;margin:0">✕</span>${c.bad} problems</span><span class="pill">${c.info} notes</span>`;
+  const order = { bad: 0, warn: 1, ok: 2, info: 3 };
+  $('#hChecks').innerHTML = [...checks].sort((a, b) => order[a.s] - order[b.s]).map(k => `<li><span class="ic ${k.s}" aria-label="${lbl[k.s]}" title="${lbl[k.s]}">${sym[k.s]}</span><div><div class="ct">${k.t}</div><div class="cd">${k.d}</div></div></li>`).join('');
+  const put = (id, t, cap = 200) => { $(id).innerHTML = t && t.rows.length ? tableHTML(t.head, t.rows.slice(0, cap)) + (t.rows.length > cap ? '' : '') : '<tbody><tr><td style="color:var(--ink-3)">Nothing to show.</td></tr></tbody>'; };
+  put('#tSrc', tables.src); put('#tOpen', tables.opens); put('#tJumps', tables.jumps); put('#tSteps', tables.steps); put('#tGaps', tables.gaps); put('#tAlign', tables.align); put('#tCov', tables.cov);
+  const cnt = t => t ? t.rows.length : 0;
+  $('#sJumps').textContent = `One-day jumps above 20% (${cnt(tables.jumps)})`; $('#sSteps').textContent = `Book changes not explained by flows (${cnt(tables.steps)})`;
+  $('#sOpen').textContent = `Opening balance differs from previous close by more than 3% (${cnt(tables.opens)})`; $('#sGaps').textContent = `Gaps of 5 or more calendar days (${cnt(tables.gaps)})`; $('#sAlign').textContent = `Days present on only one exchange (${cnt(tables.align)})`;
+}
+
+/* ================================================================== tab switching */
+const TAB_IDS = ['flow', 'turn', 'share', 'dd', 'season', 'rec', 'health'], BUILD = { turn: buildTurn, share: buildShare, dd: buildDD, season: buildSeason, rec: buildRec, health: buildHealth }, REFRESH = { turn: refreshTurn, share: refreshShare, dd: refreshDD, season: refreshSeason, rec: refreshRec, health: refreshHealth };
+let curTab = 'flow', dataReady = false;
+const tabBtn = id => document.querySelector(`.tabs button[data-tab="${id}"]`);
+
+function showTab(id, push = true) {
+  if (!TAB_IDS.includes(id) || (tabBtn(id) && tabBtn(id).disabled)) id = 'flow';
+  curTab = id;
+  for (const b of document.querySelectorAll('.tabs button')) b.setAttribute('aria-selected', b.dataset.tab === id);
+  for (const t of TAB_IDS) $(`#tab-${t}`).hidden = t !== id;
+  if (id === 'flow') { if (dataReady) update(); }
+  else if (dataReady) {
+    const t = TABS[id];
+    if (!t.built) { BUILD[id](); t.built = true; }
+    if (t.dirty) { t.dirty = false; REFRESH[id](true); } else if (t.view) t.view.render(); else if (id === 'season') seaDrawCharts();
+  }
+  if (push) { try { history.replaceState(null, '', '#' + id); } catch (e) {} }
+}
+for (const b of document.querySelectorAll('.tabs button')) b.addEventListener('click', () => showTab(b.dataset.tab));
+document.querySelector('.tabs').addEventListener('keydown', e => {
+  if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+  const en = TAB_IDS.filter(t => !tabBtn(t).disabled), i = en.indexOf(curTab), n = en[(i + (e.key === 'ArrowRight' ? 1 : en.length - 1)) % en.length];
+  showTab(n); tabBtn(n).focus(); e.preventDefault();
+});
+$('#flagChk').addEventListener('change', () => { if (dataReady && curTab !== 'flow' && TABS[curTab].view) TABS[curTab].view.render(); });
+
+function onData() {
+  dataReady = true; for (const id of ['turn', 'share', 'dd', 'season', 'rec', 'health']) TABS[id].dirty = true;
+  const per = HAS.D || HAS.W || HAS.M, sv = HAS.M ? 'M' : HAS.W ? 'W' : 'D';
+  tabBtn('turn').disabled = !per; tabBtn('dd').disabled = !per; tabBtn('rec').disabled = !per; tabBtn('health').disabled = !per; tabBtn('season').disabled = !HAS.D; tabBtn('share').disabled = !(per && exRows(sv, 'BSE').length && exRows(sv, 'NSE').length);
+  const h = location.hash.replace('#', '');
+  showTab(TAB_IDS.includes(h) ? h : curTab, false);
+}
+window.addEventListener('resize', () => { if (dataReady && curTab !== 'flow' && TABS[curTab].view) TABS[curTab].view.render(); });
+
+/* ------------------------------------------------------------------ loader wiring */
+async function fromFiles(files) {
+  try { start(await loadFromFiles([...files])); }
+  catch (e) { showLoader(String(e.message || e)); }
+}
+$('#pickDir').addEventListener('change', e => fromFiles(e.target.files));
+$('#pickFiles').addEventListener('change', e => fromFiles(e.target.files));
+$('#retryBtn').addEventListener('click', init);
+const ld = $('#loader');
+ld.addEventListener('dragover', e => { e.preventDefault(); ld.classList.add('drag'); });
+ld.addEventListener('dragleave', () => ld.classList.remove('drag'));
+ld.addEventListener('drop', e => { e.preventDefault(); ld.classList.remove('drag'); fromFiles(e.dataTransfer.files); });
+
+async function init() {
+  try { start(await loadFetch()); }
+  catch (e) {
+    $('#asof').textContent = 'No data loaded';
+    showLoader(location.protocol === 'file:' ? 'Browsers block file:// pages from reading neighbouring files. Two ways to continue:'
+      : `Could not read the CSV files (${e.message}). Check that the out and data folders sit next to this page, or pick the files below.`);
+  }
+}
+init();
+})();
+</script>
+</body>
+</html>
